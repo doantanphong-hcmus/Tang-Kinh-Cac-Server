@@ -1,0 +1,70 @@
+# Tang Kinh Cac API Integration Guide
+
+This guide explains the services exposed by the Tang Kinh Cac API and how a client application can integrate with them.
+
+The API currently provides:
+
+- Reader account registration and token-based authentication.
+- Book discovery, search, filtering, sorting, and pagination.
+- Author, genre, and detailed book metadata.
+- Authorized EPUB discovery and download.
+- Audiobook discovery, ordered track listings, and seekable audio streaming.
+- Stable JSON response envelopes and machine-readable errors.
+
+## Guide contents
+
+1. [Getting started](getting-started.md)
+2. [Authentication](authentication.md)
+3. [Book catalog](catalog.md)
+4. [EPUB delivery](epub.md)
+5. [Audiobook delivery](audiobooks.md)
+6. [API conventions and errors](conventions-and-errors.md)
+
+The machine-readable contract is also available as [OpenAPI 3.0](../../openapi/openapi.yaml).
+
+## Endpoint summary
+
+| Method | Path | Authentication | Purpose |
+| --- | --- | --- | --- |
+| `GET` | `/health` | Public | Check service availability |
+| `POST` | `/auth/register` | Public | Register a reader account |
+| `POST` | `/auth/login` | Public | Issue a bearer token |
+| `GET` | `/auth/me` | Bearer token | Get the current user |
+| `POST` | `/auth/logout` | Bearer token | Revoke the current token |
+| `GET` | `/books` | Bearer token | Search and list published books |
+| `GET` | `/books/{book}` | Bearer token | Get book details |
+| `GET` | `/genres` | Bearer token | List active genres |
+| `GET` | `/genres/{genre}/books` | Bearer token | List published books in a genre |
+| `GET` | `/books/{book}/epub` | Bearer token | Get an EPUB descriptor and signed URL |
+| `GET` | `/books/{book}/audiobook` | Bearer token | Get an audiobook summary |
+| `GET` | `/books/{book}/audio-tracks` | Bearer token | Get ordered tracks and signed URLs |
+| `GET` | `/media/{file}/download` | Signed URL | Download EPUB content |
+| `GET` | `/audio-tracks/{track}/stream` | Signed URL | Stream audio with byte-range support |
+
+## API base URL
+
+Your service provider will supply the API host. All application endpoints use the following versioned base path:
+
+```text
+https://<api-host>/api/v1
+```
+
+Examples in this guide use:
+
+```text
+https://api.example.com/api/v1
+```
+
+Replace that value with the host assigned to your environment.
+
+## Integration model
+
+Most operations follow this sequence:
+
+1. Register a reader account, if required.
+2. Log in to obtain a bearer token.
+3. Use the token to call catalog and content-descriptor endpoints.
+4. Use signed media URLs exactly as returned by the API.
+5. Refresh expired media URLs by requesting a new descriptor or track list.
+
+The bearer token and signed media URLs are credentials. Store and transmit them securely, and never include them in logs or analytics events.
