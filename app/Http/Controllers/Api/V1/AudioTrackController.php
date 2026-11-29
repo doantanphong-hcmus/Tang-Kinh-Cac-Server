@@ -51,7 +51,7 @@ final class AudioTrackController extends Controller
                     expiresAt: $expiresAt,
                 ))->resolve($request),
             )->all(),
-        ]);
+        ], headers: ['Content-Type' => 'application/json; charset=utf-8']);
     }
 
     private function findPublishedBook(string $book): Book

@@ -22,6 +22,8 @@
 /storage/*.key
 /storage/pail
 /vendor
+/Epub File/
+/MP3 file/
 _ide_helper.php
 Homestead.json
 Homestead.yaml

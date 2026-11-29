@@ -38,7 +38,7 @@ final class AudioTrackTest extends TestCase
             'checksum_sha256' => str_repeat('b', 64),
         ]);
         $firstTrack = BookFile::factory()->audio()->for($book)->create([
-            'title' => 'Chapter 1',
+            'title' => 'Phần 1',
             'sort_order' => 1,
             'duration_seconds' => 1_240,
             'size' => 20_100_000,
@@ -52,9 +52,10 @@ final class AudioTrackTest extends TestCase
 
         $response
             ->assertOk()
+            ->assertHeader('Content-Type', 'application/json; charset=utf-8')
             ->assertJsonCount(2, 'data')
             ->assertJsonPath('data.0.id', $firstTrack->id)
-            ->assertJsonPath('data.0.title', 'Chapter 1')
+            ->assertJsonPath('data.0.title', 'Phần 1')
             ->assertJsonPath('data.0.sort_order', 1)
             ->assertJsonPath('data.0.duration_seconds', 1_240)
             ->assertJsonPath('data.0.mime_type', 'audio/mpeg')
