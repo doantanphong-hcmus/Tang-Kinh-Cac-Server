@@ -57,6 +57,7 @@ paths:
                     phone_number: '+84901234567'
                     email: reader@example.com
                     role: reader
+                    membership: standard
         '401':
           description: Invalid credentials
           headers:
@@ -129,6 +130,7 @@ paths:
                   phone_number: '+84901234567'
                   email: reader@example.com
                   role: reader
+                  membership: standard
         '401':
           description: The access token is missing, invalid, or revoked.
           headers:
@@ -225,6 +227,7 @@ paths:
                     phone_number: '+84901234567'
                     email: reader@example.com
                     role: reader
+                    membership: standard
         '409':
           description: The normalized email address or username is already used.
           headers:
@@ -764,9 +767,16 @@ paths:
         - name: signature
           in: query
           required: true
-          description: URL signature covering the path and expiry.
+          description: URL signature covering the path and query parameters.
           schema:
             type: string
+        - name: member
+          in: query
+          required: false
+          description: Signed member identifier included for VIP content. Use the returned URL unchanged.
+          schema:
+            type: integer
+            format: int64
       responses:
         '200':
           description: The exact EPUB bytes streamed as an attachment.
@@ -794,7 +804,7 @@ paths:
                 type: string
                 format: binary
         '403':
-          description: The signed URL is invalid or expired, or the book has become VIP-only.
+          description: The signed URL is invalid or expired, or VIP membership is unavailable.
           headers:
             X-Request-ID:
               $ref: '#/components/headers/RequestId'
@@ -854,9 +864,16 @@ paths:
         - name: signature
           in: query
           required: true
-          description: URL signature covering the path and expiry.
+          description: URL signature covering the path and query parameters.
           schema:
             type: string
+        - name: member
+          in: query
+          required: false
+          description: Signed member identifier included for VIP content. Use the returned URL unchanged.
+          schema:
+            type: integer
+            format: int64
         - name: Range
           in: header
           required: false
@@ -923,7 +940,7 @@ paths:
                 type: string
                 format: binary
         '403':
-          description: The signature is invalid or expired, or the content is VIP-only.
+          description: The signature is invalid or expired, or VIP membership is unavailable.
           headers:
             X-Request-ID:
               $ref: '#/components/headers/RequestId'
@@ -1614,6 +1631,7 @@ components:
         - phone_number
         - email
         - role
+        - membership
       properties:
         id:
           type: integer
@@ -1635,6 +1653,11 @@ components:
           enum:
             - reader
             - admin
+        membership:
+          type: string
+          enum:
+            - standard
+            - vip
     SuccessResponse:
       type: object
       required:

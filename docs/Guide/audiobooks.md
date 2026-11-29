@@ -62,6 +62,7 @@ Tracks are returned in playback order. Use the returned order rather than sortin
 ## Stream a track
 
 Use `stream_url` exactly as returned. The signed URL authorizes the stream request, so a bearer token is not required for this request.
+For VIP books, stream URLs are issued only to VIP members and include a signed member identifier. Use the entire URL unchanged. If that account loses VIP membership, the stream returns `403 CONTENT_ACCESS_DENIED`.
 
 Full stream request:
 
@@ -124,7 +125,8 @@ When `expires_at` has passed or a stream returns `403 INVALID_MEDIA_SIGNATURE`, 
 | --- | --- |
 | Active audiobook is available | `200` descriptor or track list |
 | Bearer token is missing or invalid | `401 UNAUTHENTICATED` |
-| Book is VIP and access is unavailable | `403 CONTENT_ACCESS_DENIED` |
+| Book is VIP and the account is standard | `403 CONTENT_ACCESS_DENIED` |
+| Book is VIP and the account is VIP, with active audio tracks | `200` descriptor or track list |
 | Book is missing or not published | `404 BOOK_NOT_FOUND` |
 | No active audio tracks are available | `404 AUDIOBOOK_NOT_FOUND` |
 | Signed URL is missing, changed, or expired | `403 INVALID_MEDIA_SIGNATURE` |

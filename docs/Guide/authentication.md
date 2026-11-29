@@ -50,7 +50,8 @@ Successful response: `201 Created`
       "birth_date": "1990-06-15",
       "phone_number": "+84901234567",
       "email": "reader@example.com",
-      "role": "reader"
+      "role": "reader",
+      "membership": "standard"
     }
   }
 }
@@ -107,7 +108,8 @@ Successful response: `200 OK`
       "birth_date": "1990-06-15",
       "phone_number": "+84901234567",
       "email": "reader@example.com",
-      "role": "reader"
+      "role": "reader",
+      "membership": "standard"
     }
   }
 }
@@ -140,6 +142,8 @@ Authorization: Bearer <access-token>
 ```
 
 The response contains the same user shape shown in the login response.
+
+`membership` is `standard` or `vip`. Check this field to decide whether to offer a VIP content action. The server checks membership again when a client requests an EPUB or audiobook; the client-side check does not grant access. New accounts start as `standard`, and registration cannot assign VIP membership.
 
 ## Log out
 

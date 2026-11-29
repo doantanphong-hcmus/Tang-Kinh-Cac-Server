@@ -9,7 +9,7 @@ GET /api/v1/books
 Authorization: Bearer <access-token>
 ```
 
-Only published books are returned. VIP book metadata may appear in catalog results, but VIP content files are not currently available through the content endpoints.
+Only published books are returned. VIP book metadata may appear in catalog results. A `vip` book's content is available to accounts whose `membership` is `vip`; other accounts receive `403 CONTENT_ACCESS_DENIED` from content endpoints.
 
 ### Query parameters
 
