@@ -4,13 +4,12 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Actions\Media\EnsureBookAccess;
 use App\Actions\Media\OpenBookFileStream;
 use App\Actions\Media\ResolveByteRange;
-use App\BookAccessLevel;
 use App\BookFileType;
 use App\BookStatus;
 use App\Exceptions\AudiobookNotFound;
-use App\Exceptions\ContentAccessDenied;
 use App\Http\Controllers\Controller;
 use App\Models\BookFile;
 use Illuminate\Database\Eloquent\Builder;
@@ -25,14 +24,13 @@ final class AudioTrackStreamController extends Controller
     public function __invoke(
         Request $request,
         string $track,
+        EnsureBookAccess $ensureBookAccess,
         ResolveByteRange $resolveByteRange,
         OpenBookFileStream $openBookFileStream,
     ): StreamedResponse {
         $audioTrack = $this->findAvailableTrack($track);
 
-        if ($audioTrack->book->access_level === BookAccessLevel::Vip) {
-            throw new ContentAccessDenied;
-        }
+        $ensureBookAccess->forSignedUrl($audioTrack->book, $request);
 
         $rangeHeader = $request->header('Range');
         $range = $resolveByteRange->handle(

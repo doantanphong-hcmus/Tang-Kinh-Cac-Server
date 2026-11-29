@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1;
 
 use App\Actions\Media\CreateSignedMediaUrl;
+use App\Actions\Media\EnsureBookAccess;
 use App\BookAccessLevel;
 use App\BookFileType;
 use App\Exceptions\AudiobookNotFound;
 use App\Exceptions\BookNotFound;
-use App\Exceptions\ContentAccessDenied;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\AudioTrackResource;
 use App\Models\Book;
@@ -22,13 +22,12 @@ final class AudioTrackController extends Controller
     public function __invoke(
         Request $request,
         string $book,
+        EnsureBookAccess $ensureBookAccess,
         CreateSignedMediaUrl $createSignedMediaUrl,
     ): JsonResponse {
         $bookModel = $this->findPublishedBook($book);
 
-        if ($bookModel->access_level === BookAccessLevel::Vip) {
-            throw new ContentAccessDenied;
-        }
+        $ensureBookAccess->forUser($bookModel, $request->user());
 
         $tracks = $bookModel->files()
             ->where('type', BookFileType::Audio->value)
@@ -47,7 +46,11 @@ final class AudioTrackController extends Controller
             'data' => $tracks->map(
                 fn (BookFile $track): array => (new AudioTrackResource(
                     resource: $track,
-                    streamUrl: $createSignedMediaUrl->handle($track, $expiresAt),
+                    streamUrl: $createSignedMediaUrl->handle(
+                        $track,
+                        $expiresAt,
+                        $bookModel->access_level === BookAccessLevel::Vip ? $request->user() : null,
+                    ),
                     expiresAt: $expiresAt,
                 ))->resolve($request),
             )->all(),

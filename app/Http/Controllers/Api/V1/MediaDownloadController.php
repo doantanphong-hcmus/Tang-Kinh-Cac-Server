@@ -4,20 +4,20 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Actions\Media\EnsureBookAccess;
 use App\Actions\Media\OpenBookFileStream;
-use App\BookAccessLevel;
 use App\BookFileType;
 use App\BookStatus;
-use App\Exceptions\ContentAccessDenied;
 use App\Exceptions\EpubNotFound;
 use App\Http\Controllers\Controller;
 use App\Models\BookFile;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class MediaDownloadController extends Controller
 {
-    public function __invoke(string $file, OpenBookFileStream $openBookFileStream): StreamedResponse
+    public function __invoke(Request $request, string $file, EnsureBookAccess $ensureBookAccess, OpenBookFileStream $openBookFileStream): StreamedResponse
     {
         if (! ctype_digit($file)) {
             throw new EpubNotFound;
@@ -36,9 +36,7 @@ final class MediaDownloadController extends Controller
             throw new EpubNotFound;
         }
 
-        if ($bookFile->book->access_level === BookAccessLevel::Vip) {
-            throw new ContentAccessDenied;
-        }
+        $ensureBookAccess->forSignedUrl($bookFile->book, $request);
 
         $stream = $openBookFileStream->handle($bookFile);
         $filename = "book-{$bookFile->book_id}-v{$bookFile->version}.epub";

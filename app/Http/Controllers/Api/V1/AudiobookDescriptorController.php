@@ -4,25 +4,23 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1;
 
-use App\BookAccessLevel;
+use App\Actions\Media\EnsureBookAccess;
 use App\BookFileType;
 use App\Exceptions\AudiobookNotFound;
 use App\Exceptions\BookNotFound;
-use App\Exceptions\ContentAccessDenied;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\AudiobookDescriptorResource;
 use App\Models\Book;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
 
 final class AudiobookDescriptorController extends Controller
 {
-    public function __invoke(string $book): AudiobookDescriptorResource
+    public function __invoke(Request $request, string $book, EnsureBookAccess $ensureBookAccess): AudiobookDescriptorResource
     {
         $bookModel = $this->findPublishedBook($book);
 
-        if ($bookModel->access_level === BookAccessLevel::Vip) {
-            throw new ContentAccessDenied;
-        }
+        $ensureBookAccess->forUser($bookModel, $request->user());
 
         if ($bookModel->active_audio_track_count === 0) {
             throw new AudiobookNotFound;

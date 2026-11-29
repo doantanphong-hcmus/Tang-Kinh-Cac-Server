@@ -6,18 +6,23 @@ namespace App\Actions\Media;
 
 use App\BookFileType;
 use App\Models\BookFile;
+use App\Models\User;
 use DateTimeInterface;
 use Illuminate\Support\Facades\URL;
 
 final class CreateSignedMediaUrl
 {
-    public function handle(BookFile $file, DateTimeInterface $expiresAt): string
+    public function handle(BookFile $file, DateTimeInterface $expiresAt, ?User $member = null): string
     {
         [$route, $parameters] = $file->type === BookFileType::Audio
             ? ['audio-tracks.stream', ['track' => $file]]
             : ['media.download', ['file' => $file]];
 
-        // Sign only the database identifier so storage topology never reaches the client.
+        if ($member !== null) {
+            $parameters['member'] = $member->id;
+        }
+
+        // The signed member ID lets VIP streams check current membership without a bearer header.
         return URL::temporarySignedRoute($route, $expiresAt, $parameters);
     }
 }

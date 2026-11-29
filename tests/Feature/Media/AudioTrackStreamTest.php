@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Media;
 
+use App\Actions\Media\EnsureBookAccess;
 use App\Actions\Media\OpenBookFileStream;
 use App\Actions\Media\ResolveByteRange;
 use App\Http\Controllers\Api\V1\AudioTrackStreamController;
@@ -162,6 +163,7 @@ final class AudioTrackStreamTest extends TestCase
         $response = app(AudioTrackStreamController::class)(
             Request::create("/api/v1/audio-tracks/{$track->id}/stream"),
             (string) $track->id,
+            app(EnsureBookAccess::class),
             app(ResolveByteRange::class),
             app(OpenBookFileStream::class),
         );
