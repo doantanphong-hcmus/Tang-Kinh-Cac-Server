@@ -14,7 +14,7 @@ class CurrentUserTest extends TestCase
 
     public function test_returns_the_authenticated_user(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->vip()->create();
         $plainTextToken = $user->createToken('Android')->plainTextToken;
 
         $this->withToken($plainTextToken)
@@ -29,6 +29,7 @@ class CurrentUserTest extends TestCase
                     'phone_number' => $user->phone_number,
                     'email' => $user->email,
                     'role' => $user->role->value,
+                    'membership' => 'vip',
                 ],
             ]);
     }

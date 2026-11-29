@@ -40,6 +40,7 @@ class LoginTest extends TestCase
                     'phone_number' => $user->phone_number,
                     'email' => 'reader@example.com',
                     'role' => $user->role->value,
+                    'membership' => 'standard',
                 ],
             ],
         ]);
