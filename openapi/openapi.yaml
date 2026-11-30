@@ -79,7 +79,7 @@ x-community-responses:
         example:
           error: { code: UNAUTHENTICATED, message: Authentication is required., request_id: 01JD0EXAMPLE00000000000000 }
   forbidden: &communityForbidden
-    description: The actor cannot change this post.
+    description: The current user is not the author of this post or comment.
     headers:
       X-Request-ID: { $ref: '#/components/headers/RequestId' }
     content:
@@ -88,7 +88,7 @@ x-community-responses:
         example:
           error: { code: FORBIDDEN, message: You are not allowed to perform this action., request_id: 01JD0EXAMPLE00000000000000 }
   missing: &communityMissing
-    description: Post or user does not exist or is not visible.
+    description: The post, comment, image, user, topic, or notification does not exist or is not visible to the current user.
     headers:
       X-Request-ID: { $ref: '#/components/headers/RequestId' }
     content:

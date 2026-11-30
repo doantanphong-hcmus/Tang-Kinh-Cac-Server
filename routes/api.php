@@ -73,7 +73,8 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('/community/topics/{topic:slug}/posts', [CommunityPostController::class, 'topicPosts'])
         ->name('community.topics.posts');
     Route::post('/community/post-images', [CommunityPostImageController::class, 'store'])
-        ->middleware('throttle:10,1')->name('community.images.store');
+        // Own prefix: plain throttle keys only by user, so uploads would otherwise share the 30/min write bucket.
+        ->middleware('throttle:10,1,community-images')->name('community.images.store');
     Route::get('/community/post-images/{image}/download', [CommunityPostImageController::class, 'download'])
         ->name('community.images.download');
     Route::delete('/community/post-images/{image}', [CommunityPostImageController::class, 'destroy'])

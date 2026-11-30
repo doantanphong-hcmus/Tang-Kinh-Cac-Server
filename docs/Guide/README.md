@@ -9,6 +9,7 @@ The API currently provides:
 - Author, genre, and detailed book metadata.
 - Authorized EPUB discovery and download.
 - Audiobook discovery, ordered track listings, and seekable audio streaming.
+- A reader community: posts with images, threaded comments, reactions, follows, search, topics, and in-app notifications.
 - Stable JSON response envelopes and machine-readable errors.
 
 ## Guide contents
@@ -18,7 +19,8 @@ The API currently provides:
 3. [Book catalog](catalog.md)
 4. [EPUB delivery](epub.md)
 5. [Audiobook delivery](audiobooks.md)
-6. [API conventions and errors](conventions-and-errors.md)
+6. [Community](community.md)
+7. [API conventions and errors](conventions-and-errors.md)
 
 The machine-readable contract is also available as [OpenAPI 3.0](../../openapi/openapi.yaml).
 
@@ -40,6 +42,7 @@ The machine-readable contract is also available as [OpenAPI 3.0](../../openapi/o
 | `GET` | `/books/{book}/audio-tracks` | Bearer token | Get ordered tracks and signed URLs |
 | `GET` | `/media/{file}/download` | Signed URL | Download EPUB content |
 | `GET` | `/audio-tracks/{track}/stream` | Signed URL | Stream audio with byte-range support |
+| Various | `/community/...` | Bearer token | Community posts, comments, reactions, follows, search, and notifications; see [Community](community.md) |
 
 ## API base URL
 

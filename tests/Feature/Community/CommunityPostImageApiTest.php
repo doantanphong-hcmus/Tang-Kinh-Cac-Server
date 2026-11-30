@@ -35,6 +35,21 @@ final class CommunityPostImageApiTest extends TestCase
         ]);
     }
 
+    public function test_other_community_writes_do_not_use_up_the_upload_limit(): void
+    {
+        Storage::fake('community');
+        Sanctum::actingAs(User::factory()->create());
+        $post = CommunityPost::factory()->published()->create();
+
+        foreach (range(1, 10) as $attempt) {
+            $this->putJson("/api/v1/community/posts/{$post->id}/like")->assertOk();
+        }
+
+        $this->postJson('/api/v1/community/post-images', [
+            'image' => new UploadedFile(base_path('tests/Fixtures/sample.jpg'), 'sample.jpg', 'image/jpeg', null, true),
+        ])->assertCreated();
+    }
+
     public function test_upload_rejects_non_image(): void
     {
         Storage::fake('community');

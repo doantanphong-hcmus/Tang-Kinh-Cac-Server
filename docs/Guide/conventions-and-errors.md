@@ -77,7 +77,7 @@ Branch on `error.code`, not on the English message.
 | `401` | Missing, invalid, or revoked bearer token; or invalid login credentials |
 | `403` | Access denied or signed media URL invalid/expired |
 | `404` | Resource missing or not visible |
-| `409` | Registration identity conflict |
+| `409` | Registration identity conflict, or a request that conflicts with the resource's current state |
 | `416` | Invalid or unsatisfiable audio byte range |
 | `422` | Request fields or query parameters failed validation |
 | `429` | Rate limit exceeded |
@@ -96,6 +96,8 @@ Branch on `error.code`, not on the English message.
 | `USERNAME_ALREADY_USED` | Ask the user to choose another username |
 | `BOOK_NOT_FOUND` | Remove or hide stale book details |
 | `NOT_FOUND` | Treat the requested resource as unavailable |
+| `FORBIDDEN` | Hide the action; the current user cannot change this resource |
+| `CONFLICT` | Refresh the resource state before offering the action again |
 | `CONTENT_ACCESS_DENIED` | Do not retry until the user's access state or service offering changes |
 | `EPUB_NOT_FOUND` | Hide or disable EPUB download for the book |
 | `AUDIOBOOK_NOT_FOUND` | Hide or disable audiobook playback for the book |
