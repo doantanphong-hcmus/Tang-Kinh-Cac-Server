@@ -40,6 +40,12 @@ class CommunityPost extends Model
         return $this->hasMany(CommunityComment::class, 'post_id');
     }
 
+    /** @return HasMany<CommunityComment, $this> */
+    public function liveComments(): HasMany
+    {
+        return $this->comments()->whereNull('deleted_at');
+    }
+
     /** @return HasMany<CommunityPostImage, $this> */
     public function images(): HasMany
     {
@@ -50,6 +56,24 @@ class CommunityPost extends Model
     public function topics(): BelongsToMany
     {
         return $this->belongsToMany(CommunityTopic::class, 'community_post_topic', 'post_id', 'topic_id');
+    }
+
+    /** @return BelongsToMany<User, $this> */
+    public function likes(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'community_post_likes', 'post_id', 'user_id');
+    }
+
+    /** @return BelongsToMany<User, $this> */
+    public function saves(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'community_post_saves', 'post_id', 'user_id');
+    }
+
+    /** @return BelongsToMany<User, $this> */
+    public function reposts(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'community_post_reposts', 'post_id', 'user_id');
     }
 
     /** @return array<string, string> */

@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\AudiobookDescriptorController;
 use App\Http\Controllers\Api\V1\AudioTrackController;
 use App\Http\Controllers\Api\V1\AudioTrackStreamController;
 use App\Http\Controllers\Api\V1\BookController;
+use App\Http\Controllers\Api\V1\CommunityPostController;
 use App\Http\Controllers\Api\V1\CurrentUserController;
 use App\Http\Controllers\Api\V1\EpubDescriptorController;
 use App\Http\Controllers\Api\V1\GenreController;
@@ -42,6 +43,18 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('/books/{book}', [BookController::class, 'show'])->name('books.show');
     Route::get('/genres', [GenreController::class, 'index'])->name('genres.index');
     Route::get('/genres/{genre}/books', [GenreController::class, 'books'])->name('genres.books.index');
+
+    Route::get('/community/me/posts', [CommunityPostController::class, 'myPosts'])->name('community.me.posts');
+    Route::get('/community/me/drafts', [CommunityPostController::class, 'drafts'])->name('community.me.drafts');
+    Route::get('/community/users/{user}/posts', [CommunityPostController::class, 'authorPosts'])->name('community.users.posts');
+    Route::get('/community/posts', [CommunityPostController::class, 'index'])->name('community.posts.index');
+    Route::post('/community/posts', [CommunityPostController::class, 'store'])
+        ->middleware('throttle:30,1')->name('community.posts.store');
+    Route::get('/community/posts/{post}', [CommunityPostController::class, 'show'])->name('community.posts.show');
+    Route::patch('/community/posts/{post}', [CommunityPostController::class, 'update'])
+        ->middleware('throttle:30,1')->name('community.posts.update');
+    Route::delete('/community/posts/{post}', [CommunityPostController::class, 'destroy'])
+        ->middleware('throttle:30,1')->name('community.posts.destroy');
 });
 
 Route::get('/media/{file}/download', MediaDownloadController::class)
