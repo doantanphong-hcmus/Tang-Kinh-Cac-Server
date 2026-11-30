@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\AudiobookDescriptorController;
 use App\Http\Controllers\Api\V1\AudioTrackController;
 use App\Http\Controllers\Api\V1\AudioTrackStreamController;
 use App\Http\Controllers\Api\V1\BookController;
+use App\Http\Controllers\Api\V1\CommunityCommentController;
 use App\Http\Controllers\Api\V1\CommunityPostController;
 use App\Http\Controllers\Api\V1\CommunityPostImageController;
 use App\Http\Controllers\Api\V1\CurrentUserController;
@@ -62,6 +63,16 @@ Route::middleware('auth:sanctum')->group(function (): void {
         ->middleware('throttle:30,1')->name('community.posts.update');
     Route::delete('/community/posts/{post}', [CommunityPostController::class, 'destroy'])
         ->middleware('throttle:30,1')->name('community.posts.destroy');
+    Route::get('/community/posts/{post}/comments', [CommunityCommentController::class, 'index'])
+        ->name('community.posts.comments.index');
+    Route::post('/community/posts/{post}/comments', [CommunityCommentController::class, 'store'])
+        ->middleware('throttle:30,1')->name('community.posts.comments.store');
+    Route::get('/community/comments/{comment}/replies', [CommunityCommentController::class, 'replies'])
+        ->name('community.comments.replies');
+    Route::patch('/community/comments/{comment}', [CommunityCommentController::class, 'update'])
+        ->middleware('throttle:30,1')->name('community.comments.update');
+    Route::delete('/community/comments/{comment}', [CommunityCommentController::class, 'destroy'])
+        ->middleware('throttle:30,1')->name('community.comments.destroy');
 });
 
 Route::get('/media/{file}/download', MediaDownloadController::class)

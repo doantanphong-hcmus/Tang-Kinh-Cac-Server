@@ -163,7 +163,57 @@ x-community-responses:
         schema: { $ref: '#/components/schemas/ErrorResponse' }
         example:
           error: { code: CONFLICT, message: The request conflicts with the current resource state., request_id: 01JD0EXAMPLE00000000000000 }
+  commentList: &communityCommentList
+    description: Paginated comments, each with up to three direct reply previews.
+    headers:
+      X-Request-ID: { $ref: '#/components/headers/RequestId' }
+    content:
+      application/json:
+        schema: { $ref: '#/components/schemas/CommunityCommentCollectionResponse' }
+        example:
+          data: []
+          meta: { current_page: 1, per_page: 20, total: 0, last_page: 1 }
+  comment: &communityComment
+    description: Community comment with current viewer state.
+    headers:
+      X-Request-ID: { $ref: '#/components/headers/RequestId' }
+    content:
+      application/json:
+        schema: { $ref: '#/components/schemas/CommunityCommentResponse' }
+        example:
+          data: &communityCommentExample
+            id: 81
+            post_id: 42
+            parent_id: null
+            reply_to_author: null
+            author: { id: 8, username: second.reader, full_name: Second Reader, avatar_url: null }
+            body: I agree with this reading.
+            is_deleted: false
+            like_count: 0
+            reply_count: 0
+            replies: []
+            is_liked: false
+            created_at: '2026-11-30T08:05:00Z'
+            updated_at: '2026-11-30T08:05:00Z'
+  commentCreated: &communityCommentCreated
+    description: Community comment created.
+    headers:
+      X-Request-ID: { $ref: '#/components/headers/RequestId' }
+    content:
+      application/json:
+        schema: { $ref: '#/components/schemas/CommunityCommentResponse' }
+        example:
+          data: *communityCommentExample
+  commentDeleted: &communityCommentDeleted
+    description: Comment deleted, or kept as a tombstone when it has replies; no response body.
+    headers:
+      X-Request-ID: { $ref: '#/components/headers/RequestId' }
 x-community-parameters:
+  comment: &communityCommentId
+    name: comment
+    in: path
+    required: true
+    schema: { type: integer, format: int64 }
   page: &communityPage
     name: page
     in: query
@@ -1503,6 +1553,9 @@ paths:
             Content-Length: { schema: { type: integer } }
             Content-Disposition: { schema: { type: string } }
             Cache-Control: { schema: { type: string } }
+          content:
+            image/*:
+              schema: { type: string, format: binary }
         '401': *communityUnauthenticated
         '404': *communityMissing
   /community/post-images/{image}:
@@ -1518,6 +1571,89 @@ paths:
         '401': *communityUnauthenticated
         '404': *communityMissing
         '409': *communityImageConflict
+        '429': *communityLimited
+  /community/posts/{post}/comments:
+    get:
+      tags: [Community]
+      summary: List root comments of a visible post, newest first
+      operationId: listCommunityComments
+      security:
+        - bearerAuth: []
+      parameters: [*communityPostId, *communityPage, *communityPerPage]
+      responses:
+        '200': *communityCommentList
+        '401': *communityUnauthenticated
+        '404': *communityMissing
+        '422': *communityInvalid
+    post:
+      tags: [Community]
+      summary: Comment on a published visible post or reply to a live comment in it
+      operationId: createCommunityComment
+      security:
+        - bearerAuth: []
+      parameters: [*communityPostId]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CommunityCommentWriteRequest' }
+            example: { body: I agree with this reading., parent_id: null }
+      responses:
+        '201': *communityCommentCreated
+        '401': *communityUnauthenticated
+        '404': *communityMissing
+        '422': *communityInvalid
+        '429': *communityLimited
+  /community/comments/{comment}/replies:
+    get:
+      tags: [Community]
+      summary: List direct replies to a comment, oldest first
+      operationId: listCommunityCommentReplies
+      security:
+        - bearerAuth: []
+      parameters: [*communityCommentId, *communityPage, *communityPerPage]
+      responses:
+        '200': *communityCommentList
+        '401': *communityUnauthenticated
+        '404': *communityMissing
+        '422': *communityInvalid
+  /community/comments/{comment}:
+    patch:
+      tags: [Community]
+      summary: Edit one's own live comment; parent_id cannot change
+      operationId: updateCommunityComment
+      security:
+        - bearerAuth: []
+      parameters: [*communityCommentId]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              properties:
+                body: { type: string, minLength: 1, maxLength: 2000 }
+            example: { body: Edited comment. }
+      responses:
+        '200': *communityComment
+        '401': *communityUnauthenticated
+        '403': *communityForbidden
+        '404': *communityMissing
+        '422': *communityInvalid
+        '429': *communityLimited
+    delete:
+      tags: [Community]
+      summary: Delete one's own comment, leaving a tombstone when it has replies
+      operationId: deleteCommunityComment
+      security:
+        - bearerAuth: []
+      parameters: [*communityCommentId]
+      responses:
+        '204': *communityCommentDeleted
+        '401': *communityUnauthenticated
+        '403': *communityForbidden
+        '404': *communityMissing
         '429': *communityLimited
 components:
   securitySchemes:
@@ -1626,6 +1762,53 @@ components:
         data:
           type: array
           items: { $ref: '#/components/schemas/CommunityPost' }
+        meta: { $ref: '#/components/schemas/PaginationMeta' }
+    CommunityCommentWriteRequest:
+      type: object
+      required: [body]
+      properties:
+        body: { type: string, minLength: 1, maxLength: 2000 }
+        parent_id:
+          type: integer
+          format: int64
+          nullable: true
+          description: Live comment in the same post being answered directly; null for a root comment
+    CommunityComment:
+      type: object
+      required: [id, post_id, parent_id, reply_to_author, author, body, is_deleted, like_count, reply_count, replies, is_liked, created_at, updated_at]
+      properties:
+        id: { type: integer, format: int64 }
+        post_id: { type: integer, format: int64 }
+        parent_id: { type: integer, format: int64, nullable: true }
+        reply_to_author: { nullable: true, allOf: [{ $ref: '#/components/schemas/CommunityPostAuthor' }] }
+        author:
+          nullable: true
+          description: Null for a deleted-comment tombstone
+          allOf: [{ $ref: '#/components/schemas/CommunityPostAuthor' }]
+        body: { type: string, nullable: true, maxLength: 2000 }
+        is_deleted: { type: boolean }
+        like_count: { type: integer, minimum: 0 }
+        reply_count: { type: integer, minimum: 0, description: Live direct replies only }
+        replies:
+          type: array
+          maxItems: 3
+          description: Oldest direct replies preview; empty inside a preview
+          items: { $ref: '#/components/schemas/CommunityComment' }
+        is_liked: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    CommunityCommentResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/CommunityComment' }
+    CommunityCommentCollectionResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/CommunityComment' }
         meta: { $ref: '#/components/schemas/PaginationMeta' }
     BookAuthorSummary:
       type: object

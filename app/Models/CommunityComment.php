@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
@@ -45,6 +46,18 @@ class CommunityComment extends Model
         return $this->hasMany(self::class, 'parent_id');
     }
 
+    /** @return HasMany<CommunityComment, $this> */
+    public function liveReplies(): HasMany
+    {
+        return $this->replies()->whereNull('deleted_at');
+    }
+
+    /** @return BelongsToMany<User, $this> */
+    public function likes(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'community_comment_likes', 'comment_id', 'user_id');
+    }
+
     /** @return array<string, string> */
     protected function casts(): array
     {
@@ -59,5 +72,19 @@ class CommunityComment extends Model
     protected function visibleTo(Builder $query, User $viewer): Builder
     {
         return $query->whereHas('post', fn (Builder $posts): Builder => $posts->visibleTo($viewer));
+    }
+
+    /**
+     * @param  Builder<CommunityComment>  $query
+     * @return Builder<CommunityComment>
+     */
+    #[Scope]
+    protected function withDetailsFor(Builder $query, User $viewer): Builder
+    {
+        return $query->with(['author', 'parent.author'])
+            ->withCount(['liveReplies as reply_count', 'likes as like_count'])
+            ->withExists([
+                'likes as is_liked' => fn (Builder $likes): Builder => $likes->where('users.id', $viewer->getKey()),
+            ]);
     }
 }
