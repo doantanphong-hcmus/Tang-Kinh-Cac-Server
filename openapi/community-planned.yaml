@@ -1,0 +1,157 @@
+openapi: 3.0.3
+info:
+  title: Tang Kinh Cac Community API (planned)
+  version: 0.1.0
+  description: >-
+    C03 contract skeleton only. No operation in this file is live yet.
+    Add implemented operations to openapi.yaml with full request, response,
+    authentication, and error definitions as C04-C12 ship.
+servers:
+  - url: /api/v1
+paths: {}
+x-implementation-status: planned
+x-error-status-map:
+  '401': UNAUTHENTICATED
+  '403': FORBIDDEN
+  '404': NOT_FOUND
+  '422': VALIDATION_ERROR
+  '429': TOO_MANY_REQUESTS
+  '500': INTERNAL_SERVER_ERROR
+x-planned-operations:
+  - 'GET /community/posts'
+  - 'POST /community/posts'
+  - 'GET /community/posts/{post}'
+  - 'PATCH /community/posts/{post}'
+  - 'DELETE /community/posts/{post}'
+  - 'GET /community/me/posts'
+  - 'GET /community/me/drafts'
+  - 'GET /community/me/saved-posts'
+  - 'POST /community/post-images'
+  - 'DELETE /community/post-images/{image}'
+  - 'GET /community/post-images/{image}/download'
+  - 'GET /community/posts/{post}/comments'
+  - 'POST /community/posts/{post}/comments'
+  - 'GET /community/comments/{comment}/replies'
+  - 'PATCH /community/comments/{comment}'
+  - 'DELETE /community/comments/{comment}'
+  - 'PUT/DELETE /community/posts/{post}/like'
+  - 'PUT/DELETE /community/comments/{comment}/like'
+  - 'PUT/DELETE /community/posts/{post}/save'
+  - 'PUT/DELETE /community/posts/{post}/repost'
+  - 'GET /community/users/{user}'
+  - 'GET /community/users/{user}/posts'
+  - 'PUT/DELETE /community/users/{user}/follow'
+  - 'GET /community/following-feed'
+  - 'GET /community/discover'
+  - 'GET /community/search'
+  - 'GET /community/topics'
+  - 'GET /community/topics/{topic}/posts'
+  - 'GET /community/notifications'
+  - 'PATCH /community/notifications/{notification}/read'
+  - 'POST /community/notifications/read-all'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    CommunityErrorCode:
+      type: string
+      description: >-
+        Planned stable codes. 403 is for a known item the actor cannot change;
+        an invisible item returns 404 to avoid revealing its existence.
+      enum:
+        - UNAUTHENTICATED
+        - VALIDATION_ERROR
+        - FORBIDDEN
+        - NOT_FOUND
+        - TOO_MANY_REQUESTS
+        - INTERNAL_SERVER_ERROR
+    CommunityAuthor:
+      type: object
+      required: [id, username, full_name, avatar_url]
+      properties:
+        id: { type: integer, format: int64 }
+        username: { type: string }
+        full_name: { type: string }
+        avatar_url: { type: string, format: uri, nullable: true }
+    CommunityTopic:
+      type: object
+      required: [slug, name]
+      properties:
+        slug: { type: string, pattern: '^[a-z0-9]+(-[a-z0-9]+)*$' }
+        name: { type: string }
+    CommunityImage:
+      type: object
+      required: [id, url]
+      properties:
+        id: { type: integer, format: int64 }
+        url: { type: string, format: uri, description: Requires bearer token }
+    CommunityPost:
+      type: object
+      required: [id, author, status, visibility, body, book, topics, images, like_count, comment_count, repost_count, is_liked, is_saved, is_reposted, created_at, updated_at]
+      properties:
+        id: { type: integer, format: int64 }
+        author: { $ref: '#/components/schemas/CommunityAuthor' }
+        status: { type: string, enum: [draft, published] }
+        visibility: { type: string, enum: [public, private] }
+        body: { type: string, nullable: true, maxLength: 5000 }
+        book: { type: object, nullable: true, description: Published catalog book summary }
+        topics:
+          type: array
+          maxItems: 3
+          items: { $ref: '#/components/schemas/CommunityTopic' }
+        images:
+          type: array
+          maxItems: 5
+          description: Preserves submitted image_ids order
+          items: { $ref: '#/components/schemas/CommunityImage' }
+        like_count: { type: integer, minimum: 0 }
+        comment_count: { type: integer, minimum: 0 }
+        repost_count: { type: integer, minimum: 0 }
+        is_liked: { type: boolean }
+        is_saved: { type: boolean }
+        is_reposted: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    CommunityComment:
+      type: object
+      required: [id, post_id, parent_id, reply_to_author, author, body, is_deleted, like_count, reply_count, replies, is_liked, created_at, updated_at]
+      properties:
+        id: { type: integer, format: int64 }
+        post_id: { type: integer, format: int64 }
+        parent_id: { type: integer, format: int64, nullable: true }
+        reply_to_author: { nullable: true, allOf: [{ $ref: '#/components/schemas/CommunityAuthor' }] }
+        author: { nullable: true, allOf: [{ $ref: '#/components/schemas/CommunityAuthor' }] }
+        body: { type: string, nullable: true, maxLength: 2000 }
+        is_deleted: { type: boolean }
+        like_count: { type: integer, minimum: 0 }
+        reply_count: { type: integer, minimum: 0 }
+        replies:
+          type: array
+          maxItems: 3
+          items: { type: object, description: Direct reply using this same resource shape }
+        is_liked: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    CommunityProfile:
+      allOf:
+        - $ref: '#/components/schemas/CommunityAuthor'
+        - type: object
+          required: [follower_count, following_count, is_following]
+          properties:
+            follower_count: { type: integer, minimum: 0 }
+            following_count: { type: integer, minimum: 0 }
+            is_following: { type: boolean }
+    CommunityNotification:
+      type: object
+      required: [id, type, actor, post_id, comment_id, is_available, created_at, read_at]
+      properties:
+        id: { type: integer, format: int64 }
+        type: { type: string, enum: [comment, reply, post_like, comment_like, repost, follow] }
+        actor: { nullable: true, allOf: [{ $ref: '#/components/schemas/CommunityAuthor' }] }
+        post_id: { type: integer, format: int64, nullable: true }
+        comment_id: { type: integer, format: int64, nullable: true }
+        is_available: { type: boolean }
+        created_at: { type: string, format: date-time }
+        read_at: { type: string, format: date-time, nullable: true }
