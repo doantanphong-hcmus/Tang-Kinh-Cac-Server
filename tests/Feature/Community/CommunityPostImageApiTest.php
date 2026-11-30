@@ -50,6 +50,21 @@ final class CommunityPostImageApiTest extends TestCase
         ])->assertCreated();
     }
 
+    public function test_upload_is_rejected_when_too_many_images_are_unattached(): void
+    {
+        Storage::fake('community');
+        $user = User::factory()->create();
+        CommunityPostImage::factory()->for($user, 'owner')->count(20)->create();
+        Sanctum::actingAs($user);
+
+        $this->postJson('/api/v1/community/post-images', [
+            'image' => new UploadedFile(base_path('tests/Fixtures/sample.jpg'), 'sample.jpg', 'image/jpeg', null, true),
+        ])->assertUnprocessable()
+            ->assertJsonPath('error.code', 'VALIDATION_ERROR')
+            ->assertJsonStructure(['error' => ['fields' => ['image']]]);
+        $this->assertSame(20, CommunityPostImage::query()->where('owner_id', $user->id)->count());
+    }
+
     public function test_upload_rejects_non_image(): void
     {
         Storage::fake('community');

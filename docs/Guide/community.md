@@ -138,6 +138,7 @@ Send one file in the `image` field: JPEG, PNG, or WebP, at most 5 MiB and 8000×
 - `GET /community/post-images/{image}/download` returns the image bytes. It requires the same bearer token; the URL is not public.
 - `DELETE /community/post-images/{image}` removes one of your unattached images and returns `204`. An image already attached to a post returns `409 CONFLICT`; remove it from the post with `PATCH` first.
 - Uploads that are not attached to a post within 24 hours are deleted automatically.
+- You can hold at most 20 unattached images. Further uploads return `422 VALIDATION_ERROR` on `image` until you attach or delete some.
 
 ## Comments
 

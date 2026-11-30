@@ -27,6 +27,11 @@ final class CommunityPostImageController extends Controller
             throw ValidationException::withMessages(['image' => 'The image could not be read.']);
         }
 
+        // Orphans live until the daily prune, so without a cap one account could fill the disk.
+        if (CommunityPostImage::query()->where('owner_id', $request->user()->getKey())->whereNull('post_id')->count() >= 20) {
+            throw ValidationException::withMessages(['image' => 'You have too many unattached images. Attach or delete some first.']);
+        }
+
         $path = $file->store('images', 'community');
 
         if (! is_string($path)) {

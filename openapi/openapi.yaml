@@ -1791,6 +1791,7 @@ paths:
       tags: [Community]
       summary: Upload an image for later attachment to a post
       operationId: uploadCommunityPostImage
+      description: Each user may hold at most 20 unattached images; further uploads return 422 on `image`.
       security:
         - bearerAuth: []
       requestBody:
