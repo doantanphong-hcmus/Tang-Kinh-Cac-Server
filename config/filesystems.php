@@ -48,6 +48,14 @@ return [
             'report' => false,
         ],
 
+        'community' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/community'),
+            'visibility' => 'private',
+            'throw' => true,
+            'report' => false,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),

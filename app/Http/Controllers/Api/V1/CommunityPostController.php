@@ -12,6 +12,7 @@ use App\Http\Resources\Api\V1\CommunityPostCollection;
 use App\Http\Resources\Api\V1\CommunityPostResource;
 use App\Models\Book;
 use App\Models\CommunityPost;
+use App\Models\CommunityPostImage;
 use App\Models\CommunityTopic;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -19,6 +20,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 final class CommunityPostController extends Controller
 {
@@ -72,6 +75,7 @@ final class CommunityPostController extends Controller
                 'published_at' => ($attributes['status'] ?? 'draft') === 'published' ? now() : null,
             ]);
             $this->syncTopics($post, $attributes);
+            $this->syncImages($post, $attributes);
 
             return $post;
         });
@@ -102,6 +106,7 @@ final class CommunityPostController extends Controller
 
             $post->save();
             $this->syncTopics($post, $attributes);
+            $this->syncImages($post, $attributes);
         });
 
         return $this->resourceFor($post, $request->user());
@@ -110,7 +115,9 @@ final class CommunityPostController extends Controller
     public function destroy(Request $request, CommunityPost $post): Response
     {
         abort_unless($post->author_id === $request->user()->getKey(), 403);
+        $imagePaths = $post->images()->where('storage_disk', 'community')->pluck('storage_path')->all();
         $post->delete();
+        Storage::disk('community')->delete($imagePaths);
 
         return response()->noContent();
     }
@@ -121,7 +128,7 @@ final class CommunityPostController extends Controller
     private function postsFor(User $viewer): Builder
     {
         return CommunityPost::query()
-            ->with(['author', 'book', 'topics'])
+            ->with(['author', 'book', 'topics', 'images'])
             ->withCount([
                 'liveComments as comment_count',
                 'likes as like_count',
@@ -156,5 +163,40 @@ final class CommunityPostController extends Controller
 
         $topicIds = CommunityTopic::query()->whereIn('slug', $attributes['topic_slugs'])->pluck('id')->all();
         $post->topics()->sync($topicIds);
+    }
+
+    /** @param array<string, mixed> $attributes */
+    private function syncImages(CommunityPost $post, array $attributes): void
+    {
+        if (! array_key_exists('image_ids', $attributes)) {
+            return;
+        }
+
+        $imageIds = $attributes['image_ids'];
+        $images = CommunityPostImage::query()->whereIn('id', $imageIds)->lockForUpdate()->get()->keyBy('id');
+
+        foreach ($imageIds as $imageId) {
+            $image = $images->get($imageId);
+
+            if ($image === null || $image->owner_id !== $post->author_id
+                || $image->storage_disk !== 'community'
+                || ($image->post_id !== null && $image->post_id !== $post->id)) {
+                throw ValidationException::withMessages([
+                    'image_ids' => 'The selected images must belong to you and be available for this post.',
+                ]);
+            }
+        }
+
+        CommunityPostImage::query()->where('post_id', $post->id)->update([
+            'post_id' => null,
+            'sort_order' => null,
+        ]);
+
+        foreach ($imageIds as $sortOrder => $imageId) {
+            CommunityPostImage::query()->whereKey($imageId)->update([
+                'post_id' => $post->id,
+                'sort_order' => $sortOrder,
+            ]);
+        }
     }
 }

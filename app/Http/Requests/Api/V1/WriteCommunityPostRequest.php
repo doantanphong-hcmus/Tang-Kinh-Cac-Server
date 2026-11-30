@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Requests\Api\V1;
 
 use App\Models\CommunityPost;
+use App\Models\CommunityPostImage;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -32,7 +33,8 @@ final class WriteCommunityPostRequest extends FormRequest
             'book_id' => ['nullable', 'integer', 'min:1'],
             'topic_slugs' => ['sometimes', 'array', 'max:3'],
             'topic_slugs.*' => ['string', 'distinct', Rule::exists('community_topics', 'slug')],
-            'image_ids' => ['sometimes', 'array', 'size:0'],
+            'image_ids' => ['sometimes', 'array', 'list', 'max:5'],
+            'image_ids.*' => ['integer', 'distinct'],
         ];
     }
 
@@ -40,7 +42,7 @@ final class WriteCommunityPostRequest extends FormRequest
     public function after(): array
     {
         return [function (Validator $validator): void {
-            if ($validator->errors()->hasAny(['status', 'body'])) {
+            if ($validator->errors()->hasAny(['status', 'body', 'image_ids', 'image_ids.*'])) {
                 return;
             }
 
@@ -48,13 +50,36 @@ final class WriteCommunityPostRequest extends FormRequest
             $existing = $post instanceof CommunityPost ? $post : null;
             $status = $this->input('status', $existing->status ?? 'draft');
             $body = $this->input('body', $existing->body ?? null);
+            $imageIds = $this->input('image_ids');
+            $imageCount = is_array($imageIds)
+                ? count($imageIds)
+                : ($existing?->images()->count() ?? 0);
 
             if ($existing?->status === 'published' && $status === 'draft') {
                 $validator->errors()->add('status', 'A published post cannot return to draft.');
             }
 
-            if ($status === 'published' && (! is_string($body) || $body === '')) {
-                $validator->errors()->add('body', 'A published post needs text until image upload is available.');
+            if ($status === 'published' && (! is_string($body) || $body === '') && $imageCount === 0) {
+                $validator->errors()->add('body', 'A published post needs text or an image.');
+            }
+
+            if (is_array($imageIds) && $imageIds !== []) {
+                $ownedImages = CommunityPostImage::query()
+                    ->whereIn('id', $imageIds)
+                    ->where('owner_id', $this->user()?->getAuthIdentifier())
+                    ->where('storage_disk', 'community')
+                    ->where(function ($query) use ($existing): void {
+                        $query->whereNull('post_id');
+
+                        if ($existing !== null) {
+                            $query->orWhere('post_id', $existing->getKey());
+                        }
+                    })
+                    ->count();
+
+                if ($ownedImages !== count($imageIds)) {
+                    $validator->errors()->add('image_ids', 'The selected images must belong to you and be available for this post.');
+                }
             }
         }];
     }

@@ -41,7 +41,12 @@ final class CommunityPostResource extends JsonResource
                 'slug' => $topic->slug,
                 'name' => $topic->name,
             ])->all(),
-            'images' => [],
+            'images' => $this->images
+                ->where('storage_disk', 'community')
+                ->map(fn ($image): array => [
+                    'id' => $image->id,
+                    'url' => route('community.images.download', ['image' => $image]),
+                ])->values()->all(),
             'like_count' => (int) ($this->like_count ?? 0),
             'comment_count' => (int) ($this->comment_count ?? 0),
             'repost_count' => (int) ($this->repost_count ?? 0),

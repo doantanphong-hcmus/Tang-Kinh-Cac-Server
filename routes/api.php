@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\AudioTrackController;
 use App\Http\Controllers\Api\V1\AudioTrackStreamController;
 use App\Http\Controllers\Api\V1\BookController;
 use App\Http\Controllers\Api\V1\CommunityPostController;
+use App\Http\Controllers\Api\V1\CommunityPostImageController;
 use App\Http\Controllers\Api\V1\CurrentUserController;
 use App\Http\Controllers\Api\V1\EpubDescriptorController;
 use App\Http\Controllers\Api\V1\GenreController;
@@ -47,6 +48,12 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('/community/me/posts', [CommunityPostController::class, 'myPosts'])->name('community.me.posts');
     Route::get('/community/me/drafts', [CommunityPostController::class, 'drafts'])->name('community.me.drafts');
     Route::get('/community/users/{user}/posts', [CommunityPostController::class, 'authorPosts'])->name('community.users.posts');
+    Route::post('/community/post-images', [CommunityPostImageController::class, 'store'])
+        ->middleware('throttle:10,1')->name('community.images.store');
+    Route::get('/community/post-images/{image}/download', [CommunityPostImageController::class, 'download'])
+        ->name('community.images.download');
+    Route::delete('/community/post-images/{image}', [CommunityPostImageController::class, 'destroy'])
+        ->middleware('throttle:30,1')->name('community.images.destroy');
     Route::get('/community/posts', [CommunityPostController::class, 'index'])->name('community.posts.index');
     Route::post('/community/posts', [CommunityPostController::class, 'store'])
         ->middleware('throttle:30,1')->name('community.posts.store');
