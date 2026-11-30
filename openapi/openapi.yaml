@@ -250,7 +250,27 @@ x-community-responses:
             follower_count: 12
             following_count: 3
             is_following: true
+  topicList: &communityTopicList
+    description: All server-managed community topics, ordered by name.
+    headers:
+      X-Request-ID: { $ref: '#/components/headers/RequestId' }
+    content:
+      application/json:
+        schema:
+          type: object
+          required: [data]
+          properties:
+            data:
+              type: array
+              items: { $ref: '#/components/schemas/CommunityPostTopic' }
+        example:
+          data: [{ slug: poetry, name: Poetry }]
 x-community-parameters:
+  topic: &communityTopicSlug
+    name: topic
+    in: path
+    required: true
+    schema: { type: string }
   comment: &communityCommentId
     name: comment
     in: path
@@ -1583,6 +1603,47 @@ paths:
         '200': *communityPostList
         '401': *communityUnauthenticated
         '422': *communityInvalid
+  /community/search:
+    get:
+      tags: [Community]
+      summary: Search published public posts by body text (accent-insensitive), newest first
+      operationId: searchCommunityPosts
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string, minLength: 2, maxLength: 100 }
+        - *communityPage
+        - *communityPerPage
+      responses:
+        '200': *communityPostList
+        '401': *communityUnauthenticated
+        '422': *communityInvalid
+  /community/topics:
+    get:
+      tags: [Community]
+      summary: List community topics
+      operationId: listCommunityTopics
+      security:
+        - bearerAuth: []
+      responses:
+        '200': *communityTopicList
+        '401': *communityUnauthenticated
+  /community/topics/{topic}/posts:
+    get:
+      tags: [Community]
+      summary: List published public posts tagged with a topic slug, newest first
+      operationId: listCommunityTopicPosts
+      security:
+        - bearerAuth: []
+      parameters: [*communityTopicSlug, *communityPage, *communityPerPage]
+      responses:
+        '200': *communityPostList
+        '401': *communityUnauthenticated
+        '404': *communityMissing
+        '422': *communityInvalid
   /community/posts/{post}:
     get:
       tags: [Community]
@@ -2001,7 +2062,7 @@ components:
         id: { type: integer }
         username: { type: string }
         full_name: { type: string }
-        avatar_url: { type: [string, 'null'] }
+        avatar_url: { type: string, format: uri, nullable: true }
         follower_count: { type: integer }
         following_count: { type: integer }
         is_following: { type: boolean }

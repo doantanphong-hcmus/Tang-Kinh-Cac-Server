@@ -93,6 +93,21 @@ class CommunityPost extends Model
     }
 
     /**
+     * Accent-insensitive body match, the same approach as the book catalog search.
+     *
+     * @param  Builder<CommunityPost>  $query
+     * @return Builder<CommunityPost>
+     */
+    #[Scope]
+    protected function search(Builder $query, string $term): Builder
+    {
+        $pattern = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], trim($term)).'%';
+
+        // shortcut: unaccent ILIKE scans every public post, add a trigram/search-vector index when the table grows.
+        return $query->whereRaw("unaccent(community_posts.body) ILIKE unaccent(?) ESCAPE '\\'", [$pattern]);
+    }
+
+    /**
      * @param  Builder<CommunityPost>  $query
      * @return Builder<CommunityPost>
      */

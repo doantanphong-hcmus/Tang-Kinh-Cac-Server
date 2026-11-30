@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\V1\CommunityCommentController;
 use App\Http\Controllers\Api\V1\CommunityPostController;
 use App\Http\Controllers\Api\V1\CommunityPostImageController;
 use App\Http\Controllers\Api\V1\CommunityProfileController;
+use App\Http\Controllers\Api\V1\CommunityTopicController;
 use App\Http\Controllers\Api\V1\CurrentUserController;
 use App\Http\Controllers\Api\V1\EpubDescriptorController;
 use App\Http\Controllers\Api\V1\GenreController;
@@ -60,6 +61,10 @@ Route::middleware('auth:sanctum')->group(function (): void {
         ->name('community.following-feed');
     // Discovery has no personalised ranking in this release; it is the public feed under a second entry point.
     Route::get('/community/discover', [CommunityPostController::class, 'index'])->name('community.discover');
+    Route::get('/community/search', [CommunityPostController::class, 'search'])->name('community.search');
+    Route::get('/community/topics', CommunityTopicController::class)->name('community.topics.index');
+    Route::get('/community/topics/{topic:slug}/posts', [CommunityPostController::class, 'topicPosts'])
+        ->name('community.topics.posts');
     Route::post('/community/post-images', [CommunityPostImageController::class, 'store'])
         ->middleware('throttle:10,1')->name('community.images.store');
     Route::get('/community/post-images/{image}/download', [CommunityPostImageController::class, 'download'])

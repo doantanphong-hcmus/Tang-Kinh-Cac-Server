@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Exceptions\BookNotFound;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\ListCommunityPostsRequest;
+use App\Http\Requests\Api\V1\SearchCommunityPostsRequest;
 use App\Http\Requests\Api\V1\WriteCommunityPostRequest;
 use App\Http\Resources\Api\V1\CommunityPostCollection;
 use App\Http\Resources\Api\V1\CommunityPostResource;
@@ -39,6 +40,24 @@ final class CommunityPostController extends Controller
             ->publiclyVisible()
             ->whereIn('author_id', DB::table('community_follows')
                 ->select('followed_id')->where('follower_id', $request->user()->getKey()))
+            ->orderByDesc('published_at')->orderByDesc('id')
+            ->paginate($request->integer('per_page', 20)));
+    }
+
+    public function search(SearchCommunityPostsRequest $request): CommunityPostCollection
+    {
+        return new CommunityPostCollection($this->postsFor($request->user())
+            ->publiclyVisible()
+            ->search($request->string('q')->toString())
+            ->orderByDesc('published_at')->orderByDesc('id')
+            ->paginate($request->integer('per_page', 20)));
+    }
+
+    public function topicPosts(ListCommunityPostsRequest $request, CommunityTopic $topic): CommunityPostCollection
+    {
+        return new CommunityPostCollection($this->postsFor($request->user())
+            ->publiclyVisible()
+            ->whereHas('topics', fn (Builder $topics): Builder => $topics->whereKey($topic->getKey()))
             ->orderByDesc('published_at')->orderByDesc('id')
             ->paginate($request->integer('per_page', 20)));
     }
