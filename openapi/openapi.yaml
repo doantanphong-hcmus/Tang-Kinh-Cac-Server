@@ -1655,6 +1655,87 @@ paths:
         '403': *communityForbidden
         '404': *communityMissing
         '429': *communityLimited
+  /community/comments/{comment}/like:
+    put:
+      tags: [Community]
+      summary: Like a live visible comment (idempotent)
+      operationId: likeCommunityComment
+      security:
+        - bearerAuth: []
+      parameters: [*communityCommentId]
+      responses: &communityCommentInteraction
+        '200': *communityComment
+        '401': *communityUnauthenticated
+        '404': *communityMissing
+        '429': *communityLimited
+    delete:
+      tags: [Community]
+      summary: Remove one's like from a comment (idempotent)
+      operationId: unlikeCommunityComment
+      security:
+        - bearerAuth: []
+      parameters: [*communityCommentId]
+      responses: *communityCommentInteraction
+  /community/posts/{post}/like:
+    put:
+      tags: [Community]
+      summary: Like a published visible post (idempotent)
+      operationId: likeCommunityPost
+      security:
+        - bearerAuth: []
+      parameters: [*communityPostId]
+      responses: &communityPostInteraction
+        '200': *communityPost
+        '401': *communityUnauthenticated
+        '404': *communityMissing
+        '429': *communityLimited
+    delete:
+      tags: [Community]
+      summary: Remove one's like from a post (idempotent)
+      operationId: unlikeCommunityPost
+      security:
+        - bearerAuth: []
+      parameters: [*communityPostId]
+      responses: *communityPostInteraction
+  /community/posts/{post}/save:
+    put:
+      tags: [Community]
+      summary: Save a published visible post (idempotent)
+      operationId: saveCommunityPost
+      security:
+        - bearerAuth: []
+      parameters: [*communityPostId]
+      responses: *communityPostInteraction
+    delete:
+      tags: [Community]
+      summary: Unsave a post (idempotent)
+      operationId: unsaveCommunityPost
+      security:
+        - bearerAuth: []
+      parameters: [*communityPostId]
+      responses: *communityPostInteraction
+  /community/posts/{post}/repost:
+    put:
+      tags: [Community]
+      summary: Repost a published public post (idempotent)
+      operationId: repostCommunityPost
+      security:
+        - bearerAuth: []
+      parameters: [*communityPostId]
+      responses:
+        '200': *communityPost
+        '401': *communityUnauthenticated
+        '404': *communityMissing
+        '422': *communityInvalid
+        '429': *communityLimited
+    delete:
+      tags: [Community]
+      summary: Cancel one's repost (idempotent)
+      operationId: unrepostCommunityPost
+      security:
+        - bearerAuth: []
+      parameters: [*communityPostId]
+      responses: *communityPostInteraction
 components:
   securitySchemes:
     bearerAuth:

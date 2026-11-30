@@ -123,6 +123,40 @@ final class CommunityPostController extends Controller
     }
 
     /**
+     * Idempotent like/save/repost; `$relation` comes from the route defaults.
+     */
+    public function addInteraction(Request $request, CommunityPost $post, string $relation): CommunityPostResource
+    {
+        $this->ensureInteractable($request->user(), $post);
+
+        if ($relation === 'reposts' && $post->visibility !== 'public') {
+            throw ValidationException::withMessages(['post' => 'Only published public posts can be reposted.']);
+        }
+
+        $pivot = $post->{$relation}();
+        DB::table($pivot->getTable())->insertOrIgnore([
+            $pivot->getForeignPivotKeyName() => $post->getKey(),
+            $pivot->getRelatedPivotKeyName() => $request->user()->getKey(),
+        ]);
+
+        return $this->resourceFor($post, $request->user());
+    }
+
+    public function removeInteraction(Request $request, CommunityPost $post, string $relation): CommunityPostResource
+    {
+        $this->ensureInteractable($request->user(), $post);
+        $post->{$relation}()->detach($request->user()->getKey());
+
+        return $this->resourceFor($post, $request->user());
+    }
+
+    private function ensureInteractable(User $viewer, CommunityPost $post): void
+    {
+        abort_unless(CommunityPost::query()->visibleTo($viewer)
+            ->where('status', 'published')->whereKey($post->getKey())->exists(), 404);
+    }
+
+    /**
      * @return Builder<CommunityPost>
      */
     private function postsFor(User $viewer): Builder

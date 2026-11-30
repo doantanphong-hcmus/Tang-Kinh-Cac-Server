@@ -73,6 +73,17 @@ Route::middleware('auth:sanctum')->group(function (): void {
         ->middleware('throttle:30,1')->name('community.comments.update');
     Route::delete('/community/comments/{comment}', [CommunityCommentController::class, 'destroy'])
         ->middleware('throttle:30,1')->name('community.comments.destroy');
+    Route::put('/community/comments/{comment}/like', [CommunityCommentController::class, 'like'])
+        ->middleware('throttle:30,1')->name('community.comments.like');
+    Route::delete('/community/comments/{comment}/like', [CommunityCommentController::class, 'unlike'])
+        ->middleware('throttle:30,1')->name('community.comments.unlike');
+
+    foreach (['like' => 'likes', 'save' => 'saves', 'repost' => 'reposts'] as $action => $relation) {
+        Route::put("/community/posts/{post}/{$action}", [CommunityPostController::class, 'addInteraction'])
+            ->defaults('relation', $relation)->middleware('throttle:30,1')->name("community.posts.{$action}");
+        Route::delete("/community/posts/{post}/{$action}", [CommunityPostController::class, 'removeInteraction'])
+            ->defaults('relation', $relation)->middleware('throttle:30,1')->name("community.posts.un{$action}");
+    }
 });
 
 Route::get('/media/{file}/download', MediaDownloadController::class)

@@ -76,10 +76,28 @@ final class CommunityCommentController extends Controller
         return $this->resourceFor($comment, $request->user());
     }
 
+    public function like(Request $request, CommunityComment $comment): CommunityCommentResource
+    {
+        $this->ensureLiveAndVisible($request->user(), $comment);
+        DB::table('community_comment_likes')->insertOrIgnore([
+            'comment_id' => $comment->getKey(),
+            'user_id' => $request->user()->getKey(),
+        ]);
+
+        return $this->resourceFor($comment, $request->user());
+    }
+
+    public function unlike(Request $request, CommunityComment $comment): CommunityCommentResource
+    {
+        $this->ensureLiveAndVisible($request->user(), $comment);
+        $comment->likes()->detach($request->user()->getKey());
+
+        return $this->resourceFor($comment, $request->user());
+    }
+
     public function destroy(Request $request, CommunityComment $comment): Response
     {
-        abort_unless($comment->deleted_at === null
-            && CommunityComment::query()->visibleTo($request->user())->whereKey($comment->getKey())->exists(), 404);
+        $this->ensureLiveAndVisible($request->user(), $comment);
         abort_unless($comment->author_id === $request->user()->getKey(), 403);
 
         DB::transaction(function () use ($comment): void {
@@ -97,6 +115,12 @@ final class CommunityCommentController extends Controller
         });
 
         return response()->noContent();
+    }
+
+    private function ensureLiveAndVisible(User $viewer, CommunityComment $comment): void
+    {
+        abort_unless($comment->deleted_at === null
+            && CommunityComment::query()->visibleTo($viewer)->whereKey($comment->getKey())->exists(), 404);
     }
 
     /**
