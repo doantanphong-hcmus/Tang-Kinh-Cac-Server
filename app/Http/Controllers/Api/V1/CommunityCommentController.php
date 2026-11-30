@@ -10,6 +10,7 @@ use App\Http\Requests\Api\V1\WriteCommunityCommentRequest;
 use App\Http\Resources\Api\V1\CommunityCommentCollection;
 use App\Http\Resources\Api\V1\CommunityCommentResource;
 use App\Models\CommunityComment;
+use App\Models\CommunityNotification;
 use App\Models\CommunityPost;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -47,21 +48,28 @@ final class CommunityCommentController extends Controller
     {
         $comment = DB::transaction(function () use ($request, $post): CommunityComment {
             $parentId = $request->validated('parent_id');
-
             // Lock the parent so a concurrent delete cannot remove it before the reply is inserted.
-            if ($parentId !== null && CommunityComment::query()->where('post_id', $post->getKey())
-                ->whereNull('deleted_at')->lockForUpdate()->find($parentId) === null) {
+            $parent = $parentId === null ? null : CommunityComment::query()->where('post_id', $post->getKey())
+                ->whereNull('deleted_at')->lockForUpdate()->find($parentId);
+
+            if ($parentId !== null && $parent === null) {
                 throw ValidationException::withMessages([
                     'parent_id' => 'The selected comment must be a live comment on this post.',
                 ]);
             }
 
-            return CommunityComment::query()->create([
+            $comment = CommunityComment::query()->create([
                 'post_id' => $post->getKey(),
                 'author_id' => $request->user()->getKey(),
                 'parent_id' => $parentId,
                 'body' => $request->validated('body'),
             ]);
+            CommunityNotification::send(
+                $parent->author_id ?? $post->author_id, $request->user(), $parent === null ? 'comment' : 'reply',
+                $post->getKey(), $comment->getKey(),
+            );
+
+            return $comment;
         });
 
         return $this->resourceFor($comment, $request->user())->response()->setStatusCode(201);
@@ -80,10 +88,16 @@ final class CommunityCommentController extends Controller
     {
         DB::transaction(function () use ($request, $comment): void {
             $this->ensureLiveAndVisible($request->user(), $comment);
-            DB::table('community_comment_likes')->insertOrIgnore([
+            $inserted = DB::table('community_comment_likes')->insertOrIgnore([
                 'comment_id' => $comment->getKey(),
                 'user_id' => $request->user()->getKey(),
             ]);
+
+            if ($inserted > 0) {
+                CommunityNotification::send(
+                    $comment->author_id, $request->user(), 'comment_like', $comment->post_id, $comment->getKey(),
+                );
+            }
         });
 
         return $this->resourceFor($comment, $request->user());

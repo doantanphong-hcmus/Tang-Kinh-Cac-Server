@@ -22,6 +22,44 @@ class CommunityNotification extends Model
 
     public const UPDATED_AT = null;
 
+    /**
+     * Record an in-app event; the actor is never notified of their own action.
+     */
+    public static function send(int $recipientId, User $actor, string $type, ?int $postId = null, ?int $commentId = null): void
+    {
+        if ($recipientId === $actor->getKey()) {
+            return;
+        }
+
+        self::query()->create([
+            'recipient_id' => $recipientId,
+            'actor_id' => $actor->getKey(),
+            'type' => $type,
+            'post_id' => $postId,
+            'comment_id' => $commentId,
+        ]);
+    }
+
+    /**
+     * False once the target is deleted or hidden from the recipient; Android then disables navigation.
+     */
+    public function isAvailable(): bool
+    {
+        if ($this->type === 'follow') {
+            return $this->actor !== null;
+        }
+
+        $post = $this->post;
+        $postVisible = $post !== null && ($post->author_id === $this->recipient_id
+            || ($post->status === 'published' && $post->visibility === 'public'));
+
+        if (in_array($this->type, ['post_like', 'repost'], true)) {
+            return $postVisible;
+        }
+
+        return $postVisible && $this->comment !== null && $this->comment->deleted_at === null;
+    }
+
     /** @return BelongsTo<User, $this> */
     public function recipient(): BelongsTo
     {

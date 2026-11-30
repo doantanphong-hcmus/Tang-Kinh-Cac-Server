@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\AudioTrackController;
 use App\Http\Controllers\Api\V1\AudioTrackStreamController;
 use App\Http\Controllers\Api\V1\BookController;
 use App\Http\Controllers\Api\V1\CommunityCommentController;
+use App\Http\Controllers\Api\V1\CommunityNotificationController;
 use App\Http\Controllers\Api\V1\CommunityPostController;
 use App\Http\Controllers\Api\V1\CommunityPostImageController;
 use App\Http\Controllers\Api\V1\CommunityProfileController;
@@ -61,6 +62,12 @@ Route::middleware('auth:sanctum')->group(function (): void {
         ->name('community.following-feed');
     // Discovery has no personalised ranking in this release; it is the public feed under a second entry point.
     Route::get('/community/discover', [CommunityPostController::class, 'index'])->name('community.discover');
+    Route::get('/community/notifications', [CommunityNotificationController::class, 'index'])
+        ->name('community.notifications.index');
+    Route::patch('/community/notifications/{notification}/read', [CommunityNotificationController::class, 'markRead'])
+        ->middleware('throttle:30,1')->name('community.notifications.read');
+    Route::post('/community/notifications/read-all', [CommunityNotificationController::class, 'markAllRead'])
+        ->middleware('throttle:30,1')->name('community.notifications.read-all');
     Route::get('/community/search', [CommunityPostController::class, 'search'])->name('community.search');
     Route::get('/community/topics', CommunityTopicController::class)->name('community.topics.index');
     Route::get('/community/topics/{topic:slug}/posts', [CommunityPostController::class, 'topicPosts'])

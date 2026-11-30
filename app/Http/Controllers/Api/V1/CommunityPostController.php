@@ -12,6 +12,7 @@ use App\Http\Requests\Api\V1\WriteCommunityPostRequest;
 use App\Http\Resources\Api\V1\CommunityPostCollection;
 use App\Http\Resources\Api\V1\CommunityPostResource;
 use App\Models\Book;
+use App\Models\CommunityNotification;
 use App\Models\CommunityPost;
 use App\Models\CommunityPostImage;
 use App\Models\CommunityTopic;
@@ -164,10 +165,15 @@ final class CommunityPostController extends Controller
             }
 
             $pivot = $post->{$relation}();
-            DB::table($pivot->getTable())->insertOrIgnore([
+            $inserted = DB::table($pivot->getTable())->insertOrIgnore([
                 $pivot->getForeignPivotKeyName() => $post->getKey(),
                 $pivot->getRelatedPivotKeyName() => $request->user()->getKey(),
             ]);
+            $type = ['likes' => 'post_like', 'reposts' => 'repost'][$relation] ?? null;
+
+            if ($inserted > 0 && $type !== null) {
+                CommunityNotification::send($visible->author_id, $request->user(), $type, $post->getKey());
+            }
         });
 
         return $this->resourceFor($post, $request->user());

@@ -265,7 +265,68 @@ x-community-responses:
               items: { $ref: '#/components/schemas/CommunityPostTopic' }
         example:
           data: [{ slug: poetry, name: Poetry }]
+  notificationList: &communityNotificationList
+    description: Paginated in-app notifications for the current user, newest first.
+    headers:
+      X-Request-ID: { $ref: '#/components/headers/RequestId' }
+    content:
+      application/json:
+        schema:
+          type: object
+          required: [data, meta]
+          properties:
+            data:
+              type: array
+              items: { $ref: '#/components/schemas/CommunityNotification' }
+            meta: { $ref: '#/components/schemas/PaginationMeta' }
+        example:
+          data:
+            - &communityNotificationExample
+              id: 501
+              type: reply
+              actor: { id: 8, username: second.reader, full_name: Second Reader, avatar_url: null }
+              post_id: 42
+              comment_id: 81
+              is_available: true
+              created_at: '2026-11-30T08:05:00Z'
+              read_at: null
+          meta: { current_page: 1, per_page: 20, total: 1, last_page: 1 }
+  notification: &communityNotification
+    description: Notification after it was marked read.
+    headers:
+      X-Request-ID: { $ref: '#/components/headers/RequestId' }
+    content:
+      application/json:
+        schema:
+          type: object
+          required: [data]
+          properties:
+            data: { $ref: '#/components/schemas/CommunityNotification' }
+        example:
+          data: *communityNotificationExample
+  notificationsReadAll: &communityNotificationsReadAll
+    description: Number of unread notifications that were marked read.
+    headers:
+      X-Request-ID: { $ref: '#/components/headers/RequestId' }
+    content:
+      application/json:
+        schema:
+          type: object
+          required: [data]
+          properties:
+            data:
+              type: object
+              required: [updated_count]
+              properties:
+                updated_count: { type: integer }
+        example:
+          data: { updated_count: 3 }
 x-community-parameters:
+  notification: &communityNotificationId
+    name: notification
+    in: path
+    required: true
+    schema: { type: integer, format: int64 }
   topic: &communityTopicSlug
     name: topic
     in: path
@@ -1603,6 +1664,42 @@ paths:
         '200': *communityPostList
         '401': *communityUnauthenticated
         '422': *communityInvalid
+  /community/notifications:
+    get:
+      tags: [Community]
+      summary: List the current user's notifications (comment, reply, likes, repost, follow)
+      operationId: listCommunityNotifications
+      security:
+        - bearerAuth: []
+      parameters: [*communityPage, *communityPerPage]
+      responses:
+        '200': *communityNotificationList
+        '401': *communityUnauthenticated
+        '422': *communityInvalid
+  /community/notifications/{notification}/read:
+    patch:
+      tags: [Community]
+      summary: Mark one of the current user's notifications read (recipient only)
+      operationId: markCommunityNotificationRead
+      security:
+        - bearerAuth: []
+      parameters: [*communityNotificationId]
+      responses:
+        '200': *communityNotification
+        '401': *communityUnauthenticated
+        '404': *communityMissing
+        '429': *communityLimited
+  /community/notifications/read-all:
+    post:
+      tags: [Community]
+      summary: Mark all of the current user's unread notifications read
+      operationId: markAllCommunityNotificationsRead
+      security:
+        - bearerAuth: []
+      responses:
+        '200': *communityNotificationsReadAll
+        '401': *communityUnauthenticated
+        '429': *communityLimited
   /community/search:
     get:
       tags: [Community]
@@ -2055,6 +2152,22 @@ components:
         is_liked: { type: boolean }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+    CommunityNotification:
+      type: object
+      required: [id, type, actor, post_id, comment_id, is_available, created_at, read_at]
+      properties:
+        id: { type: integer, format: int64 }
+        type: { type: string, enum: [comment, reply, post_like, comment_like, repost, follow] }
+        actor:
+          allOf: [{ $ref: '#/components/schemas/CommunityPostAuthor' }]
+          nullable: true
+        post_id: { type: integer, format: int64, nullable: true }
+        comment_id: { type: integer, format: int64, nullable: true }
+        is_available:
+          type: boolean
+          description: False when the target was deleted or is hidden from the recipient; ids are then null.
+        created_at: { type: string, format: date-time }
+        read_at: { type: string, format: date-time, nullable: true }
     CommunityProfile:
       type: object
       required: [id, username, full_name, avatar_url, follower_count, following_count, is_following]

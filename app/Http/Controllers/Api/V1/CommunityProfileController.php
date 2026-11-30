@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\CommunityProfileResource;
+use App\Models\CommunityNotification;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -25,10 +26,16 @@ final class CommunityProfileController extends Controller
             throw ValidationException::withMessages(['user' => 'You cannot follow yourself.']);
         }
 
-        DB::table('community_follows')->insertOrIgnore([
-            'follower_id' => $request->user()->getKey(),
-            'followed_id' => $user->getKey(),
-        ]);
+        DB::transaction(function () use ($request, $user): void {
+            $inserted = DB::table('community_follows')->insertOrIgnore([
+                'follower_id' => $request->user()->getKey(),
+                'followed_id' => $user->getKey(),
+            ]);
+
+            if ($inserted > 0) {
+                CommunityNotification::send($user->getKey(), $request->user(), 'follow');
+            }
+        });
 
         return $this->profileFor($user, $request->user());
     }
