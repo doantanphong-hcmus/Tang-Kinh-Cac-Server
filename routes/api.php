@@ -48,6 +48,7 @@ Route::middleware('auth:sanctum')->group(function (): void {
 
     Route::get('/community/me/posts', [CommunityPostController::class, 'myPosts'])->name('community.me.posts');
     Route::get('/community/me/drafts', [CommunityPostController::class, 'drafts'])->name('community.me.drafts');
+    Route::get('/community/me/saved-posts', [CommunityPostController::class, 'savedPosts'])->name('community.me.saved-posts');
     Route::get('/community/users/{user}/posts', [CommunityPostController::class, 'authorPosts'])->name('community.users.posts');
     Route::post('/community/post-images', [CommunityPostImageController::class, 'store'])
         ->middleware('throttle:10,1')->name('community.images.store');

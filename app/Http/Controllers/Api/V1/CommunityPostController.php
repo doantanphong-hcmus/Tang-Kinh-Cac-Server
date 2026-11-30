@@ -127,33 +127,57 @@ final class CommunityPostController extends Controller
      */
     public function addInteraction(Request $request, CommunityPost $post, string $relation): CommunityPostResource
     {
-        $this->ensureInteractable($request->user(), $post);
+        DB::transaction(function () use ($request, $post, $relation): void {
+            $visible = $this->lockInteractablePost($request->user(), $post);
 
-        if ($relation === 'reposts' && $post->visibility !== 'public') {
-            throw ValidationException::withMessages(['post' => 'Only published public posts can be reposted.']);
-        }
+            if ($relation === 'reposts' && $visible->visibility !== 'public') {
+                throw ValidationException::withMessages(['post' => 'Only published public posts can be reposted.']);
+            }
 
-        $pivot = $post->{$relation}();
-        DB::table($pivot->getTable())->insertOrIgnore([
-            $pivot->getForeignPivotKeyName() => $post->getKey(),
-            $pivot->getRelatedPivotKeyName() => $request->user()->getKey(),
-        ]);
+            $pivot = $post->{$relation}();
+            DB::table($pivot->getTable())->insertOrIgnore([
+                $pivot->getForeignPivotKeyName() => $post->getKey(),
+                $pivot->getRelatedPivotKeyName() => $request->user()->getKey(),
+            ]);
+        });
 
         return $this->resourceFor($post, $request->user());
     }
 
+    /**
+     * Detach before the visibility check so a viewer can always clear their own row, even on a post now hidden from them.
+     */
     public function removeInteraction(Request $request, CommunityPost $post, string $relation): CommunityPostResource
     {
-        $this->ensureInteractable($request->user(), $post);
         $post->{$relation}()->detach($request->user()->getKey());
+        $this->lockInteractablePost($request->user(), $post);
 
         return $this->resourceFor($post, $request->user());
     }
 
-    private function ensureInteractable(User $viewer, CommunityPost $post): void
+    public function savedPosts(ListCommunityPostsRequest $request): CommunityPostCollection
     {
-        abort_unless(CommunityPost::query()->visibleTo($viewer)
-            ->where('status', 'published')->whereKey($post->getKey())->exists(), 404);
+        $user = $request->user();
+
+        return new CommunityPostCollection($this->postsFor($user)
+            ->visibleTo($user)
+            ->where('status', 'published')
+            ->join('community_post_saves', 'community_post_saves.post_id', '=', 'community_posts.id')
+            ->where('community_post_saves.user_id', $user->getKey())
+            ->orderByDesc('community_post_saves.created_at')->orderByDesc('community_posts.id')
+            ->paginate($request->integer('per_page', 20)));
+    }
+
+    /**
+     * The shared lock holds off a concurrent post delete until the interaction row is inserted.
+     */
+    private function lockInteractablePost(User $viewer, CommunityPost $post): CommunityPost
+    {
+        $visible = CommunityPost::query()->visibleTo($viewer)
+            ->where('status', 'published')->sharedLock()->find($post->getKey());
+        abort_if($visible === null, 404);
+
+        return $visible;
     }
 
     /**

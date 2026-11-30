@@ -78,19 +78,21 @@ final class CommunityCommentController extends Controller
 
     public function like(Request $request, CommunityComment $comment): CommunityCommentResource
     {
-        $this->ensureLiveAndVisible($request->user(), $comment);
-        DB::table('community_comment_likes')->insertOrIgnore([
-            'comment_id' => $comment->getKey(),
-            'user_id' => $request->user()->getKey(),
-        ]);
+        DB::transaction(function () use ($request, $comment): void {
+            $this->ensureLiveAndVisible($request->user(), $comment);
+            DB::table('community_comment_likes')->insertOrIgnore([
+                'comment_id' => $comment->getKey(),
+                'user_id' => $request->user()->getKey(),
+            ]);
+        });
 
         return $this->resourceFor($comment, $request->user());
     }
 
     public function unlike(Request $request, CommunityComment $comment): CommunityCommentResource
     {
-        $this->ensureLiveAndVisible($request->user(), $comment);
         $comment->likes()->detach($request->user()->getKey());
+        $this->ensureLiveAndVisible($request->user(), $comment);
 
         return $this->resourceFor($comment, $request->user());
     }
@@ -117,10 +119,13 @@ final class CommunityCommentController extends Controller
         return response()->noContent();
     }
 
+    /**
+     * Inside a transaction the shared lock holds off a concurrent delete until the caller's write is done.
+     */
     private function ensureLiveAndVisible(User $viewer, CommunityComment $comment): void
     {
-        abort_unless($comment->deleted_at === null
-            && CommunityComment::query()->visibleTo($viewer)->whereKey($comment->getKey())->exists(), 404);
+        abort_if(CommunityComment::query()->visibleTo($viewer)->whereNull('deleted_at')
+            ->sharedLock()->find($comment->getKey()) === null, 404);
     }
 
     /**
