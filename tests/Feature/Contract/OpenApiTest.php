@@ -6,7 +6,7 @@ namespace Tests\Feature\Contract;
 
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Route as RouteFacade;
-use Symfony\Component\Yaml\Yaml;
+use Symfony\Component\Yaml\Parser;
 use Tests\TestCase;
 
 final class OpenApiTest extends TestCase
@@ -91,7 +91,8 @@ final class OpenApiTest extends TestCase
      */
     private function document(): array
     {
-        $document = Yaml::parseFile(base_path('openapi/openapi.yaml'));
+        // The spec is trusted and reuses response anchors heavily, so lift Symfony's 128-alias guard.
+        $document = (new Parser(maxAliasesForCollections: 1024))->parseFile(base_path('openapi/openapi.yaml'));
         $this->assertIsArray($document);
 
         return $document;

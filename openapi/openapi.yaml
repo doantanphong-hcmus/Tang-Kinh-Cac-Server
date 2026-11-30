@@ -234,6 +234,22 @@ x-community-responses:
     description: Comment deleted, or kept as a tombstone when it has replies; no response body.
     headers:
       X-Request-ID: { $ref: '#/components/headers/RequestId' }
+  profile: &communityProfile
+    description: Community author profile with follow counts and current viewer state.
+    headers:
+      X-Request-ID: { $ref: '#/components/headers/RequestId' }
+    content:
+      application/json:
+        schema: { $ref: '#/components/schemas/CommunityProfileResponse' }
+        example:
+          data:
+            id: 7
+            username: reader.one
+            full_name: Nguyen Van An
+            avatar_url: null
+            follower_count: 12
+            following_count: 3
+            is_following: true
 x-community-parameters:
   comment: &communityCommentId
     name: comment
@@ -1505,6 +1521,68 @@ paths:
         '401': *communityUnauthenticated
         '404': *communityMissing
         '422': *communityInvalid
+  /community/users/{user}:
+    get:
+      tags: [Community]
+      summary: Get an author's community profile
+      operationId: getCommunityProfile
+      security:
+        - bearerAuth: []
+      parameters: [*communityUserId]
+      responses:
+        '200': *communityProfile
+        '401': *communityUnauthenticated
+        '404': *communityMissing
+  /community/users/{user}/follow:
+    put:
+      tags: [Community]
+      summary: Follow an author (idempotent); following does not grant access to private posts
+      operationId: followCommunityUser
+      security:
+        - bearerAuth: []
+      parameters: [*communityUserId]
+      responses:
+        '200': *communityProfile
+        '401': *communityUnauthenticated
+        '404': *communityMissing
+        '422': *communityInvalid
+        '429': *communityLimited
+    delete:
+      tags: [Community]
+      summary: Unfollow an author (idempotent)
+      operationId: unfollowCommunityUser
+      security:
+        - bearerAuth: []
+      parameters: [*communityUserId]
+      responses:
+        '200': *communityProfile
+        '401': *communityUnauthenticated
+        '404': *communityMissing
+        '429': *communityLimited
+  /community/following-feed:
+    get:
+      tags: [Community]
+      summary: List published public posts by followed authors, newest first
+      operationId: listCommunityFollowingFeed
+      security:
+        - bearerAuth: []
+      parameters: [*communityPage, *communityPerPage]
+      responses:
+        '200': *communityPostList
+        '401': *communityUnauthenticated
+        '422': *communityInvalid
+  /community/discover:
+    get:
+      tags: [Community]
+      summary: Discovery feed; same published-public ordering as the public feed, no personalised ranking
+      operationId: listCommunityDiscover
+      security:
+        - bearerAuth: []
+      parameters: [*communityPage, *communityPerPage]
+      responses:
+        '200': *communityPostList
+        '401': *communityUnauthenticated
+        '422': *communityInvalid
   /community/posts/{post}:
     get:
       tags: [Community]
@@ -1916,6 +1994,22 @@ components:
         is_liked: { type: boolean }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+    CommunityProfile:
+      type: object
+      required: [id, username, full_name, avatar_url, follower_count, following_count, is_following]
+      properties:
+        id: { type: integer }
+        username: { type: string }
+        full_name: { type: string }
+        avatar_url: { type: [string, 'null'] }
+        follower_count: { type: integer }
+        following_count: { type: integer }
+        is_following: { type: boolean }
+    CommunityProfileResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/CommunityProfile' }
     CommunityCommentResponse:
       type: object
       required: [data]

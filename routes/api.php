@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\BookController;
 use App\Http\Controllers\Api\V1\CommunityCommentController;
 use App\Http\Controllers\Api\V1\CommunityPostController;
 use App\Http\Controllers\Api\V1\CommunityPostImageController;
+use App\Http\Controllers\Api\V1\CommunityProfileController;
 use App\Http\Controllers\Api\V1\CurrentUserController;
 use App\Http\Controllers\Api\V1\EpubDescriptorController;
 use App\Http\Controllers\Api\V1\GenreController;
@@ -50,6 +51,15 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('/community/me/drafts', [CommunityPostController::class, 'drafts'])->name('community.me.drafts');
     Route::get('/community/me/saved-posts', [CommunityPostController::class, 'savedPosts'])->name('community.me.saved-posts');
     Route::get('/community/users/{user}/posts', [CommunityPostController::class, 'authorPosts'])->name('community.users.posts');
+    Route::get('/community/users/{user}', [CommunityProfileController::class, 'show'])->name('community.users.show');
+    Route::put('/community/users/{user}/follow', [CommunityProfileController::class, 'follow'])
+        ->middleware('throttle:30,1')->name('community.users.follow');
+    Route::delete('/community/users/{user}/follow', [CommunityProfileController::class, 'unfollow'])
+        ->middleware('throttle:30,1')->name('community.users.unfollow');
+    Route::get('/community/following-feed', [CommunityPostController::class, 'followingFeed'])
+        ->name('community.following-feed');
+    // Discovery has no personalised ranking in this release; it is the public feed under a second entry point.
+    Route::get('/community/discover', [CommunityPostController::class, 'index'])->name('community.discover');
     Route::post('/community/post-images', [CommunityPostImageController::class, 'store'])
         ->middleware('throttle:10,1')->name('community.images.store');
     Route::get('/community/post-images/{image}/download', [CommunityPostImageController::class, 'download'])

@@ -33,6 +33,16 @@ final class CommunityPostController extends Controller
             ->paginate($request->integer('per_page', 20)));
     }
 
+    public function followingFeed(ListCommunityPostsRequest $request): CommunityPostCollection
+    {
+        return new CommunityPostCollection($this->postsFor($request->user())
+            ->publiclyVisible()
+            ->whereIn('author_id', DB::table('community_follows')
+                ->select('followed_id')->where('follower_id', $request->user()->getKey()))
+            ->orderByDesc('published_at')->orderByDesc('id')
+            ->paginate($request->integer('per_page', 20)));
+    }
+
     public function myPosts(ListCommunityPostsRequest $request): CommunityPostCollection
     {
         return new CommunityPostCollection($this->postsFor($request->user())
