@@ -141,6 +141,28 @@ x-community-responses:
         schema: { $ref: '#/components/schemas/ErrorResponse' }
         example:
           error: { code: TOO_MANY_REQUESTS, message: Too many requests were made., request_id: 01JD0EXAMPLE00000000000000 }
+  imageUploaded: &communityImageUploaded
+    description: Image uploaded and ready to attach to a post.
+    headers:
+      X-Request-ID: { $ref: '#/components/headers/RequestId' }
+    content:
+      application/json:
+        schema: { $ref: '#/components/schemas/CommunityPostImageUploadResponse' }
+        example:
+          data: { id: 11, url: /api/v1/community/post-images/11/download, mime_type: image/jpeg }
+  imageDeleted: &communityImageDeleted
+    description: Image deleted; no response body.
+    headers:
+      X-Request-ID: { $ref: '#/components/headers/RequestId' }
+  imageConflict: &communityImageConflict
+    description: Image is attached to a post and cannot be deleted independently.
+    headers:
+      X-Request-ID: { $ref: '#/components/headers/RequestId' }
+    content:
+      application/json:
+        schema: { $ref: '#/components/schemas/ErrorResponse' }
+        example:
+          error: { code: CONFLICT, message: The request conflicts with the current resource state., request_id: 01JD0EXAMPLE00000000000000 }
 x-community-parameters:
   page: &communityPage
     name: page
@@ -152,6 +174,11 @@ x-community-parameters:
     schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
   post: &communityPostId
     name: post
+    in: path
+    required: true
+    schema: { type: integer, format: int64 }
+  image: &communityImageId
+    name: image
     in: path
     required: true
     schema: { type: integer, format: int64 }
@@ -1435,6 +1462,63 @@ paths:
         '403': *communityForbidden
         '404': *communityMissing
         '429': *communityLimited
+  /community/post-images:
+    post:
+      tags: [Community]
+      summary: Upload an image for later attachment to a post
+      operationId: uploadCommunityPostImage
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image]
+              properties:
+                image:
+                  type: string
+                  format: binary
+                  description: JPEG, PNG, or WebP; max 5 MB; max 8000×8000 px
+      responses:
+        '201': *communityImageUploaded
+        '401': *communityUnauthenticated
+        '422': *communityInvalid
+        '429': *communityLimited
+  /community/post-images/{image}/download:
+    get:
+      tags: [Community]
+      summary: Download an image owned by the caller or attached to a visible post
+      operationId: downloadCommunityPostImage
+      security:
+        - bearerAuth: []
+      parameters: [*communityImageId]
+      responses:
+        '200':
+          description: Image binary stream.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+            Content-Type: { schema: { type: string } }
+            Content-Length: { schema: { type: integer } }
+            Content-Disposition: { schema: { type: string } }
+            Cache-Control: { schema: { type: string } }
+        '401': *communityUnauthenticated
+        '404': *communityMissing
+  /community/post-images/{image}:
+    delete:
+      tags: [Community]
+      summary: Delete an unattached image owned by the caller
+      operationId: deleteCommunityPostImage
+      security:
+        - bearerAuth: []
+      parameters: [*communityImageId]
+      responses:
+        '204': *communityImageDeleted
+        '401': *communityUnauthenticated
+        '404': *communityMissing
+        '409': *communityImageConflict
+        '429': *communityLimited
 components:
   securitySchemes:
     bearerAuth:
@@ -1450,9 +1534,6 @@ components:
   schemas:
     CommunityPostWriteRequest:
       type: object
-      description: >-
-        C04 accepts text, a published book, and up to three existing topic slugs.
-        Image uploads and non-empty image_ids arrive in C05.
       properties:
         status: { type: string, enum: [draft, published], default: draft }
         visibility: { type: string, enum: [public, private], default: public }
@@ -1465,8 +1546,26 @@ components:
           items: { type: string }
         image_ids:
           type: array
-          maxItems: 0
+          maxItems: 5
+          description: Ordered IDs of uploaded images to attach; replaces the post's current images
           items: { type: integer, format: int64 }
+    CommunityPostImage:
+      type: object
+      required: [id, url]
+      properties:
+        id: { type: integer, format: int64 }
+        url: { type: string, format: uri, description: Requires bearer token }
+    CommunityPostImageUploadResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [id, url, mime_type]
+          properties:
+            id: { type: integer, format: int64 }
+            url: { type: string, format: uri, description: Requires bearer token }
+            mime_type: { type: string, example: image/jpeg }
     CommunityPostAuthor:
       type: object
       required: [id, username, full_name, avatar_url]
@@ -1504,9 +1603,9 @@ components:
           items: { $ref: '#/components/schemas/CommunityPostTopic' }
         images:
           type: array
-          maxItems: 0
-          description: Empty until C05 image delivery ships.
-          items: { type: object }
+          maxItems: 5
+          description: Attached images in submitted order
+          items: { $ref: '#/components/schemas/CommunityPostImage' }
         like_count: { type: integer, minimum: 0 }
         comment_count: { type: integer, minimum: 0 }
         repost_count: { type: integer, minimum: 0 }

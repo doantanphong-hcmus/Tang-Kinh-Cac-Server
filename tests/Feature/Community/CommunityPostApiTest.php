@@ -6,10 +6,12 @@ namespace Tests\Feature\Community;
 
 use App\Models\Book;
 use App\Models\CommunityPost;
+use App\Models\CommunityPostImage;
 use App\Models\CommunityTopic;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -189,16 +191,21 @@ final class CommunityPostApiTest extends TestCase
         $this->assertDatabaseMissing('community_posts', ['id' => $post->id]);
     }
 
-    public function test_published_post_needs_body_and_image_ids_are_not_yet_accepted(): void
+    public function test_published_post_needs_body_or_owned_image(): void
     {
         Sanctum::actingAs(User::factory()->create());
 
         $this->postJson('/api/v1/community/posts', [
             'status' => 'published',
             'body' => '   ',
+        ])->assertUnprocessable()
+            ->assertJsonStructure(['error' => ['fields' => ['body']]]);
+
+        $this->postJson('/api/v1/community/posts', [
+            'status' => 'published',
             'image_ids' => [9],
         ])->assertUnprocessable()
-            ->assertJsonStructure(['error' => ['fields' => ['body', 'image_ids']]]);
+            ->assertJsonStructure(['error' => ['fields' => ['image_ids']]]);
         $this->assertDatabaseCount('community_posts', 0);
     }
 
@@ -233,5 +240,35 @@ final class CommunityPostApiTest extends TestCase
         $this->getJson('/api/v1/community/posts?per_page=51')
             ->assertUnprocessable()
             ->assertJsonStructure(['error' => ['fields' => ['per_page']]]);
+    }
+
+    public function test_post_with_images_preserves_submitted_order(): void
+    {
+        Storage::fake('community');
+        $author = User::factory()->create();
+        $img1 = CommunityPostImage::factory()->for($author, 'owner')->create(['storage_path' => 'img1.jpg']);
+        $img2 = CommunityPostImage::factory()->for($author, 'owner')->create(['storage_path' => 'img2.jpg']);
+        Sanctum::actingAs($author);
+
+        $this->postJson('/api/v1/community/posts', [
+            'status' => 'published',
+            'body' => 'Post with images',
+            'image_ids' => [$img2->id, $img1->id],
+        ])->assertCreated()
+            ->assertJsonPath('data.images.0.id', $img2->id)
+            ->assertJsonPath('data.images.1.id', $img1->id);
+    }
+
+    public function test_deleting_post_removes_attached_images_from_storage(): void
+    {
+        Storage::fake('community');
+        $author = User::factory()->create();
+        Storage::disk('community')->put('images/attached.jpg', 'bytes');
+        $post = CommunityPost::factory()->for($author, 'author')->published()->create();
+        CommunityPostImage::factory()->attachedTo($post)->create(['storage_path' => 'images/attached.jpg']);
+        Sanctum::actingAs($author);
+
+        $this->deleteJson("/api/v1/community/posts/{$post->id}")->assertNoContent();
+        Storage::disk('community')->assertMissing('images/attached.jpg');
     }
 }

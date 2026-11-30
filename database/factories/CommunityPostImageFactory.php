@@ -24,7 +24,7 @@ class CommunityPostImageFactory extends Factory
         return [
             'owner_id' => User::factory(),
             'post_id' => null,
-            'storage_disk' => 'local',
+            'storage_disk' => 'community',
             'storage_path' => 'community/'.fake()->uuid().'.jpg',
             'mime_type' => 'image/jpeg',
             'size' => 1024,
