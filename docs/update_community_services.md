@@ -24,7 +24,7 @@ This is an extension to the existing API, not a claim that community is already 
 ### Must Have — 15-day release candidate
 
 - Authenticated post creation, drafts, editing, deletion, public/private visibility, optional book association, and attached images.
-- Public feed, followed-user feed, author profile posts, saved posts, post detail, and paginated comments with one reply level.
+- Public feed, followed-user feed, own public/private published posts, author profile posts, saved posts, post detail, and paginated comments with nested replies.
 - Server-owned like/unlike for posts and comments, save/unsave, repost/cancel repost, and follow/unfollow.
 - Server-computed counts and viewer flags such as `is_liked`, `is_saved`, `is_reposted`, and `is_following`.
 - Search for public posts, basic topic tags, and a public discovery feed.
@@ -36,10 +36,10 @@ This is an extension to the existing API, not a claim that community is already 
 - Existing book, EPUB, audio, authentication, and VIP contracts remain compatible.
 - Community access uses an authenticated account. A private post is visible only to its author; following someone does not grant access to private posts.
 - A draft is visible and editable only by its author and never appears in feeds, search, counts, or notifications.
-- A repost references an existing public post; it does not duplicate its text or images. Canceling a repost removes the actor's repost entry.
+- Reposting is available only for a published public post and changes its count/viewer flag; it does not create a separate feed item in this release.
 - Notifications are persisted and fetched by polling. Push notifications, WebSockets, and email are outside this deadline.
 - Topics are tags on posts, not a separate editorial or moderation system.
-- No nested reply tree beyond one level; no image editing, video, reporting/moderation dashboard, or recommendation engine in this release.
+- Nested replies are fetched one direct-reply page at a time; no endpoint returns an entire conversation tree. No comment repost, image editing, video, reporting/moderation dashboard, or recommendation engine in this release.
 
 Any Android screen that needs a behavior beyond these limits must be raised at the Day 1 contract review. If it cannot fit the deadline, record it as a follow-up instead of silently changing the API contract.
 
@@ -66,10 +66,10 @@ The following endpoint names are **proposed**, not yet implemented. Freeze exact
 
 | Capability | Proposed `/api/v1` endpoints |
 | --- | --- |
-| Posts and drafts | `GET/POST /community/posts`, `GET/PATCH/DELETE /community/posts/{post}`, `GET /community/me/drafts` |
-| Post images | `POST /community/post-images`, `GET /community/post-images/{image}/download` (authorized), image IDs attached to post create/update |
-| Feeds and discovery | `GET /community/feed`, `GET /community/following-feed`, `GET /community/discover`, `GET /community/users/{user}/posts` |
-| Comments and replies | `GET/POST /community/posts/{post}/comments`, `PATCH/DELETE /community/comments/{comment}`; optional `parent_id` for one reply level |
+| Posts and drafts | `GET/POST /community/posts`, `GET/PATCH/DELETE /community/posts/{post}`, `GET /community/me/posts`, `GET /community/me/drafts` |
+| Post images | `POST /community/post-images`, `DELETE /community/post-images/{image}` for unattached uploads, `GET /community/post-images/{image}/download` (authorized); ordered image IDs on post create/update |
+| Feeds and discovery | `GET /community/following-feed`, `GET /community/discover`, `GET /community/users/{user}`, `GET /community/users/{user}/posts` |
+| Comments and replies | `GET/POST /community/posts/{post}/comments`, `GET /community/comments/{comment}/replies`, `PATCH/DELETE /community/comments/{comment}`; `parent_id` may identify any live comment in the same post |
 | Reactions and saves | `PUT/DELETE /community/posts/{post}/like`, `PUT/DELETE /community/comments/{comment}/like`, `PUT/DELETE /community/posts/{post}/save` |
 | Reposts and follows | `PUT/DELETE /community/posts/{post}/repost`, `PUT/DELETE /community/users/{user}/follow` |
 | Search and topics | `GET /community/search?q=...`, `GET /community/topics`, `GET /community/topics/{topic}/posts` |
@@ -91,7 +91,7 @@ Use book IDs or slugs already accepted by the catalog contract for an optional p
 
 **Exit criteria:** Android agrees to the post/comment resource shape; migrations run cleanly; duplicate interactions and invalid relationships are rejected; private/draft visibility rules are written down.
 
-The C01 backend contract baseline is in [community_api_contract.md](community_api_contract.md). Android approval of its screen mapping is pending; C02 must use the confirmed version.
+The Android-reviewed C01 contract is in [community_api_contract.md](community_api_contract.md). C02 must use its confirmed resource shapes, nested-reply rules, and validation limits.
 
 ### Phase 2: Posts and Images — Days 4–6, Dec 3–5
 
@@ -111,7 +111,7 @@ The C01 backend contract baseline is in [community_api_contract.md](community_ap
 
 | ID | Task | Owner | Depends on | Deadline |
 | --- | --- | --- | --- | --- |
-| C07 | Add paginated comments, one-level replies, edit/delete by author, and post/comment counts. | Backend | C2 | Day 7 |
+| C07 | Add paginated comments, nested direct-reply pages, author edit/delete, deleted-comment tombstones, and post/comment counts. | Backend | C2 | Day 7 |
 | C08 | Add post/comment like, post save, and repost endpoints with server-computed counts and viewer flags. | Backend | C07 | Day 8 |
 | C09 | Add saved-post list, idempotency/duplicate tests, concurrent-write constraint checks, OpenAPI examples, and Android integration checks. | Backend + Android | C08 | Day 9 |
 
