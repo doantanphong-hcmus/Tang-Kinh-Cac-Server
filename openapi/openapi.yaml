@@ -671,6 +671,7 @@ paths:
             enum:
               - free
               - vip
+              - premium
         - name: sort
           in: query
           schema:
@@ -2460,6 +2461,7 @@ components:
           enum:
             - free
             - vip
+            - premium
         status:
           type: string
           enum:

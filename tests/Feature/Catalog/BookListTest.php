@@ -257,7 +257,7 @@ final class BookListTest extends TestCase
             ],
             'page size below limit' => ['per_page=0', 'per_page', 'The per page field must be between 1 and 50.'],
             'page size above limit' => ['per_page=51', 'per_page', 'The per page field must be between 1 and 50.'],
-            'unknown access level' => ['access_level=premium', 'access_level', 'The selected access level is invalid.'],
+            'unknown access level' => ['access_level=gold', 'access_level', 'The selected access level is invalid.'],
             'untrusted sort value' => ['sort=title%20desc', 'sort', 'The selected sort is invalid.'],
         ];
     }

@@ -156,7 +156,7 @@ class CatalogMigrationTest extends TestCase
     public static function invalidBookEnums(): array
     {
         return [
-            'unknown access level' => ['access_level', 'premium'],
+            'unknown access level' => ['access_level', 'gold'],
             'unknown publication status' => ['status', 'deleted'],
         ];
     }

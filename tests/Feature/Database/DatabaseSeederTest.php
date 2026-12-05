@@ -24,6 +24,7 @@ final class DatabaseSeederTest extends TestCase
     public function test_it_seeds_development_accounts_and_catalog(): void
     {
         Storage::fake('media');
+        config()->set('seeding.demo_password_hash', null);
 
         $this->seed();
 
@@ -34,6 +35,8 @@ final class DatabaseSeederTest extends TestCase
         $this->assertSame(UserRole::Admin, $admin->role);
         $this->assertTrue(Hash::check('password', $reader->password));
         $this->assertTrue(Hash::check('password', $admin->password));
+
+        $this->assertFalse($reader->hasActiveVip());
 
         $catalog = Book::query()
             ->with('author')
@@ -69,6 +72,11 @@ final class DatabaseSeederTest extends TestCase
                 'author' => 'Ngô gia văn phái',
                 'access_level' => BookAccessLevel::Free,
             ],
+            'hong-lau-mong-tap-1' => [
+                'title' => 'Hồng Lâu Mộng (Tập 1)',
+                'author' => 'Tào Tuyết Cần',
+                'access_level' => BookAccessLevel::Free,
+            ],
             'luc-van-tien' => [
                 'title' => 'Lục Vân Tiên',
                 'author' => 'Nguyễn Đình Chiểu',
@@ -77,6 +85,21 @@ final class DatabaseSeederTest extends TestCase
             'quoc-am-thi-tap' => [
                 'title' => 'Quốc âm thi tập',
                 'author' => 'Nguyễn Trãi',
+                'access_level' => BookAccessLevel::Free,
+            ],
+            'tam-quoc-dien-nghia' => [
+                'title' => 'Tam Quốc Diễn Nghĩa',
+                'author' => 'La Quán Trung',
+                'access_level' => BookAccessLevel::Vip,
+            ],
+            'tay-du-ky' => [
+                'title' => 'Tây Du Ký',
+                'author' => 'Ngô Thừa Ân',
+                'access_level' => BookAccessLevel::Premium,
+            ],
+            'thuy-hu' => [
+                'title' => 'Thủy Hử',
+                'author' => 'Thi Nại Am',
                 'access_level' => BookAccessLevel::Free,
             ],
             'truyen-kieu' => [
@@ -90,10 +113,14 @@ final class DatabaseSeederTest extends TestCase
                 'access_level' => BookAccessLevel::Free,
             ],
         ], $catalog);
-        $this->assertSame(8, Book::query()->where('status', BookStatus::Published)->count());
-        $this->assertSame(1, Book::query()->where('access_level', BookAccessLevel::Vip)->count());
+        $this->assertSame(12, Book::query()->where('status', BookStatus::Published)->count());
+        $this->assertSame(2, Book::query()->where('access_level', BookAccessLevel::Vip)->count());
+        $this->assertSame(
+            ['dai-viet-su-ky-toan-thu' => 49000, 'tam-quoc-dien-nghia' => 49000, 'tay-du-ky' => 59000],
+            Book::query()->whereNotNull('price_vnd')->orderBy('slug')->pluck('price_vnd', 'slug')->all(),
+        );
 
-        $books = Book::query()->with(['alternativeTitles', 'genres', 'keywords'])->get();
+        $books = Book::query()->where('country', 'Vietnam')->with(['alternativeTitles', 'genres', 'keywords'])->get();
         $this->assertTrue($books->every(fn (Book $book): bool => $book->alternativeTitles->isNotEmpty()));
         $this->assertTrue($books->every(fn (Book $book): bool => $book->genres->isNotEmpty()));
         $this->assertTrue($books->every(fn (Book $book): bool => $book->keywords->isNotEmpty()));
@@ -125,6 +152,7 @@ final class DatabaseSeederTest extends TestCase
     public function test_it_can_run_more_than_once_without_duplicate_records(): void
     {
         Storage::fake('media');
+        config()->set('seeding.demo_password_hash', Hash::make('12345678'));
 
         $this->seed();
         $firstCounts = $this->seededRecordCounts();
@@ -132,6 +160,22 @@ final class DatabaseSeederTest extends TestCase
         $this->seed();
 
         $this->assertSame($firstCounts, $this->seededRecordCounts());
+    }
+
+    public function test_it_restores_the_two_local_demo_accounts_when_a_hash_is_configured(): void
+    {
+        Storage::fake('media');
+        config()->set('seeding.demo_password_hash', Hash::make('12345678'));
+
+        $this->seed();
+
+        $vip = User::query()->where('email', 'vip@example.test')->sole();
+        $normal = User::query()->where('email', 'normal@example.test')->sole();
+        $this->assertTrue($vip->hasActiveVip());
+        $this->assertTrue($vip->vip_expires_at?->between(now()->addDays(29), now()->addDays(31)));
+        $this->assertFalse($normal->hasActiveVip());
+        $this->assertTrue(Hash::check('12345678', $vip->password));
+        $this->assertTrue(Hash::check('12345678', $normal->password));
     }
 
     /**

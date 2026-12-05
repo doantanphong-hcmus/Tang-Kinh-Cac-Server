@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Auth;
 
-use App\Membership;
 use App\Models\User;
 use App\UserRole;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
@@ -64,7 +63,7 @@ class RegisterTest extends TestCase
         $response->assertCreated();
         $this->assertSame('reader.one', $user->username_normalized);
         $this->assertSame(UserRole::Reader, $user->role);
-        $this->assertSame(Membership::Standard, $user->membership);
+        $this->assertNull($user->vip_expires_at);
     }
 
     public function test_returns_409_when_normalized_email_is_already_used(): void

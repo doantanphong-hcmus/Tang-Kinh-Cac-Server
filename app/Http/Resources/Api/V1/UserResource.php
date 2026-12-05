@@ -26,7 +26,7 @@ final class UserResource extends JsonResource
             'phone_number' => $this->phone_number,
             'email' => $this->email,
             'role' => $this->role->value,
-            'membership' => $this->membership->value,
+            'membership' => $this->hasActiveVip() ? 'vip' : 'standard',
         ];
     }
 }

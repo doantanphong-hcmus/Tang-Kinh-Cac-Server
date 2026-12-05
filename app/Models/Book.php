@@ -42,6 +42,7 @@ use Illuminate\Support\Carbon;
     'average_rating',
     'review_count',
     'published_at',
+    'price_vnd',
 ])]
 class Book extends Model
 {
@@ -96,6 +97,7 @@ class Book extends Model
         return [
             'access_level' => BookAccessLevel::class,
             'average_rating' => 'decimal:2',
+            'price_vnd' => 'integer',
             'published_at' => 'datetime',
             'review_count' => 'integer',
             'status' => BookStatus::class,

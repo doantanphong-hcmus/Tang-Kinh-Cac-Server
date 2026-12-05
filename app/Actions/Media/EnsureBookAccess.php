@@ -6,7 +6,6 @@ namespace App\Actions\Media;
 
 use App\BookAccessLevel;
 use App\Exceptions\ContentAccessDenied;
-use App\Membership;
 use App\Models\Book;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -15,14 +14,21 @@ final class EnsureBookAccess
 {
     public function forUser(Book $book, ?User $user): void
     {
-        if ($book->access_level === BookAccessLevel::Vip && $user?->membership !== Membership::Vip) {
+        $isGranted = match ($book->access_level) {
+            BookAccessLevel::Free => true,
+            BookAccessLevel::Vip => $user?->hasActiveVip() === true,
+            // shortcut: ownership is not checked yet, so premium is closed to everyone; PAY06 adds the ownership rule.
+            BookAccessLevel::Premium => false,
+        };
+
+        if (! $isGranted) {
             throw new ContentAccessDenied;
         }
     }
 
     public function forSignedUrl(Book $book, Request $request): void
     {
-        if ($book->access_level !== BookAccessLevel::Vip) {
+        if ($book->access_level === BookAccessLevel::Free) {
             return;
         }
 

@@ -62,4 +62,12 @@ class BookFactory extends Factory
             'access_level' => BookAccessLevel::Vip,
         ]);
     }
+
+    public function premium(int $priceVnd = 49000): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'access_level' => BookAccessLevel::Premium,
+            'price_vnd' => $priceVnd,
+        ]);
+    }
 }

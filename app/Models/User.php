@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Models;
 
-use App\Membership;
 use App\UserRole;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -19,7 +18,7 @@ use Laravel\Sanctum\HasApiTokens;
 /**
  * @property Carbon $birth_date
  * @property UserRole $role
- * @property Membership $membership
+ * @property Carbon|null $vip_expires_at
  */
 #[Fillable([
     'full_name',
@@ -36,10 +35,10 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable;
 
-    /** @var array<string, mixed> */
-    protected $attributes = [
-        'membership' => 'standard',
-    ];
+    public function hasActiveVip(): bool
+    {
+        return $this->vip_expires_at?->isFuture() === true;
+    }
 
     /** @return BelongsToMany<User, $this> */
     public function followers(): BelongsToMany
@@ -63,9 +62,9 @@ class User extends Authenticatable
         return [
             'birth_date' => 'date',
             'email_verified_at' => 'datetime',
-            'membership' => Membership::class,
             'password' => 'hashed',
             'role' => UserRole::class,
+            'vip_expires_at' => 'datetime',
         ];
     }
 }

@@ -65,6 +65,7 @@ final class CatalogSeeder extends Seeder
                         'historical_setting' => $data['historical_setting'],
                         'synopsis' => $data['synopsis'],
                         'access_level' => $data['access_level'],
+                        'price_vnd' => $data['price_vnd'] ?? null,
                         'status' => BookStatus::Published,
                         'published_at' => '2026-01-01 00:00:00',
                     ],
@@ -98,6 +99,7 @@ final class CatalogSeeder extends Seeder
      *     historical_setting: string,
      *     synopsis: string,
      *     access_level: BookAccessLevel,
+     *     price_vnd?: int,
      *     genres: list<string>,
      *     alternative_titles: list<string>,
      *     keywords: list<string>
@@ -222,6 +224,7 @@ final class CatalogSeeder extends Seeder
                 'historical_setting' => 'Vietnamese history from legendary origins through successive dynasties.',
                 'synopsis' => 'A foundational historical chronicle compiling events, rulers, and political lessons.',
                 'access_level' => BookAccessLevel::Vip,
+                'price_vnd' => 49000,
                 'genres' => ['lich-su', 'van-hoc-co-dien'],
                 'alternative_titles' => ['Toàn thư'],
                 'keywords' => ['biên niên', 'sử Việt', 'triều đại'],

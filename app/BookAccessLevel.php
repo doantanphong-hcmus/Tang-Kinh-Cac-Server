@@ -8,4 +8,5 @@ enum BookAccessLevel: string
 {
     case Free = 'free';
     case Vip = 'vip';
+    case Premium = 'premium';
 }

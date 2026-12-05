@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Actions\Media\CreateSignedMediaUrl;
-use App\Membership;
 use App\Models\Book;
 use App\Models\BookFile;
 use App\Models\User;
@@ -45,9 +44,21 @@ final class VipContentAccessTest extends TestCase
         $this->assertStringContainsString("member={$vip->id}", $url);
         $this->get($url)->assertOk()->assertStreamedContent($bytes);
 
-        $vip->membership = Membership::Standard;
+        $vip->vip_expires_at = now()->subMinute();
         $vip->save();
         $this->getJson($url)
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'CONTENT_ACCESS_DENIED');
+    }
+
+    public function test_premium_book_is_closed_even_to_vip_members_until_ownership_exists(): void
+    {
+        $book = Book::factory()->published()->premium()->create();
+        BookFile::factory()->for($book)->create();
+
+        Sanctum::actingAs(User::factory()->vip()->create());
+
+        $this->getJson("/api/v1/books/{$book->id}/epub")
             ->assertForbidden()
             ->assertJsonPath('error.code', 'CONTENT_ACCESS_DENIED');
     }
@@ -93,7 +104,7 @@ final class VipContentAccessTest extends TestCase
             ->assertForbidden()
             ->assertJsonPath('error.code', 'CONTENT_ACCESS_DENIED');
 
-        $vip->membership = Membership::Standard;
+        $vip->vip_expires_at = now()->subMinute();
         $vip->save();
         $this->getJson($url)
             ->assertForbidden()

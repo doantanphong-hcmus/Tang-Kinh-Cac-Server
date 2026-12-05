@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Models;
 
-use App\Membership;
 use App\Models\User;
 use App\UserRole;
 use Illuminate\Database\QueryException;
@@ -33,7 +32,7 @@ class UserTest extends TestCase
         $this->assertSame('reader.one', $user->username_normalized);
         $this->assertSame('1990-06-15', $user->birth_date->toDateString());
         $this->assertSame(UserRole::Reader, $user->role);
-        $this->assertSame(Membership::Standard, $user->membership);
+        $this->assertFalse($user->hasActiveVip());
         $this->assertTrue(Hash::check('correct-horse-battery-staple', $user->password));
         $this->assertArrayNotHasKey('password', $user->toArray());
     }
@@ -50,7 +49,10 @@ class UserTest extends TestCase
         $user = User::factory()->vip()->create();
 
         $this->assertSame(UserRole::Reader, $user->role);
-        $this->assertSame(Membership::Vip, $user->membership);
+        $this->assertTrue($user->hasActiveVip());
+
+        $user->vip_expires_at = now()->subSecond();
+        $this->assertFalse($user->hasActiveVip());
     }
 
     public function test_database_rejects_duplicate_normalized_usernames(): void

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Database\Factories;
 
-use App\Membership;
 use App\Models\User;
 use App\UserRole;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -40,7 +39,6 @@ class UserFactory extends Factory
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
             'role' => UserRole::Reader,
-            'membership' => Membership::Standard,
             'remember_token' => Str::random(10),
         ];
     }
@@ -58,7 +56,7 @@ class UserFactory extends Factory
     public function vip(): static
     {
         return $this->state(fn (array $attributes): array => [
-            'membership' => Membership::Vip,
+            'vip_expires_at' => now()->addDays(30),
         ]);
     }
 
