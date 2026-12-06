@@ -9,6 +9,7 @@ use App\Exceptions\BookNotFound;
 use App\Exceptions\ContentAccessDenied;
 use App\Exceptions\EpubNotFound;
 use App\Exceptions\InvalidCredentials;
+use App\Exceptions\PurchaseRejected;
 use App\Exceptions\RangeNotSatisfiable;
 use App\Exceptions\RegistrationConflict;
 use App\Http\Middleware\PrepareApiRequest;
@@ -62,6 +63,10 @@ final class ApiErrorResponse
 
         if ($exception instanceof RegistrationConflict) {
             return self::make($request, $exception->apiCode, $exception->getMessage(), 409);
+        }
+
+        if ($exception instanceof PurchaseRejected) {
+            return self::make($request, $exception->apiCode, $exception->getMessage(), $exception->status);
         }
 
         if ($exception instanceof BookNotFound) {
