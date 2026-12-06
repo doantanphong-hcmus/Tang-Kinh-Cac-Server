@@ -28,6 +28,8 @@ final class OpenApiTest extends TestCase
 
             if (in_array('auth:sanctum', $route->middleware(), true)) {
                 $this->assertSame([['bearerAuth' => []]], $security, "{$operation} must require bearerAuth.");
+            } elseif ($route->getName() === 'payments.sepay.webhook') {
+                $this->assertSame([['sepayApiKey' => []]], $security, "{$operation} must require the SePay API key.");
             } else {
                 $this->assertContains($security, [null, []], "{$operation} must be publicly callable.");
             }

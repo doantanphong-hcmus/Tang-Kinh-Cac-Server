@@ -18,7 +18,11 @@ use App\Http\Controllers\Api\V1\GenreController;
 use App\Http\Controllers\Api\V1\LoginController;
 use App\Http\Controllers\Api\V1\LogoutController;
 use App\Http\Controllers\Api\V1\MediaDownloadController;
+use App\Http\Controllers\Api\V1\PaymentOrderController;
+use App\Http\Controllers\Api\V1\PaymentQuoteController;
+use App\Http\Controllers\Api\V1\ReaderEntitlementController;
 use App\Http\Controllers\Api\V1\RegisterController;
+use App\Http\Controllers\Api\V1\SepayWebhookController;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Route;
 
@@ -36,6 +40,9 @@ Route::post('/auth/login', LoginController::class)
     ->middleware('throttle:login')
     ->name('auth.login');
 
+// Server-to-server: authenticated by the SePay API key inside the request, not Sanctum.
+Route::post('/payments/sepay/webhook', SepayWebhookController::class)->name('payments.sepay.webhook');
+
 Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('/auth/me', CurrentUserController::class)->name('auth.me');
     Route::post('/auth/logout', LogoutController::class)->name('auth.logout');
@@ -47,6 +54,18 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('/books/{book}/epub', EpubDescriptorController::class)->name('books.epub.show');
     Route::get('/books/{book}', [BookController::class, 'show'])->name('books.show');
     Route::get('/genres', [GenreController::class, 'index'])->name('genres.index');
+    Route::get('/payments/quote', [PaymentQuoteController::class, 'show'])->name('payments.quote');
+    Route::get('/payments/vip-packages', [PaymentQuoteController::class, 'vipPackages'])
+        ->name('payments.vip-packages');
+    Route::get('/payments/orders', [PaymentOrderController::class, 'index'])->name('payments.orders.index');
+    Route::post('/payments/orders', [PaymentOrderController::class, 'store'])
+        ->middleware('throttle:10,1,payment-orders')->name('payments.orders.store');
+    Route::get('/payments/orders/{reference}', [PaymentOrderController::class, 'show'])->name('payments.orders.show');
+    // Shares the create bucket, so create-and-cancel loops are limited together.
+    Route::post('/payments/orders/{reference}/cancel', [PaymentOrderController::class, 'cancel'])
+        ->middleware('throttle:10,1,payment-orders')->name('payments.orders.cancel');
+    Route::get('/me/library', [ReaderEntitlementController::class, 'library'])->name('me.library');
+    Route::get('/me/membership', [ReaderEntitlementController::class, 'membership'])->name('me.membership');
     Route::get('/genres/{genre}/books', [GenreController::class, 'books'])->name('genres.books.index');
 
     Route::get('/community/me/posts', [CommunityPostController::class, 'myPosts'])->name('community.me.posts');

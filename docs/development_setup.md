@@ -97,6 +97,28 @@ For a physical device, use the Windows host's LAN address, keep the device on th
 
 Changing `MEDIA_SIGNED_URL_TTL_MINUTES` affects newly generated descriptors and track lists. Android clients must request a fresh descriptor or track list after a signed URL expires.
 
+## Payments (SePay) setup
+
+Checkout stays off until `PAYMENTS_CHECKOUT_ENABLED=true`. To test real transfers locally:
+
+1. In `.env`, set `PAYMENTS_ACCOUNT_NUMBER` and `PAYMENTS_ACCOUNT_NAME` to the SePay virtual account, `PAYMENTS_SUPPORT_CONTACT`, and a long random `SEPAY_WEBHOOK_API_KEY`. Keep the key only in ignored environment files and never paste it into logs or chats. For a cheap rehearsal, set `PAYMENTS_REHEARSAL_PACKAGE_PRICE` (for example `2000`).
+2. Start the API with `php artisan serve --port=8000`.
+3. Expose it over HTTPS with a tunnel, for example `cloudflared tunnel --url http://127.0.0.1:8000`, and note the public URL.
+4. In the SePay dashboard, create a webhook to `https://<tunnel-host>/api/v1/payments/sepay/webhook` with authentication "API Key" and the same key.
+5. Run the scheduler so unpaid orders expire on screen: `php artisan schedule:work` locally, or a cron entry for `php artisan schedule:run` every minute on a server.
+
+Support commands:
+
+| Command | Purpose |
+| --- | --- |
+| `php artisan payments:review` | List transfers and orders that need a decision |
+| `php artisan payments:resolve {transaction} --fulfil --note="..." [--order=TKC...]` | Grant access for a reviewed transfer |
+| `php artisan payments:resolve {transaction} --dismiss --note="..."` | Close a transfer without granting access |
+| `php artisan payments:refund {reference} --amount=... --note="..." [--revoke-access]` | Record a refund to send by hand |
+| `php artisan payments:refund-complete {refund} --bank-ref=...` | Mark that refund as sent |
+
+None of them delete records. See the [payments guide](Guide/payments.md) for the client flow.
+
 ## Tests
 
 Verify that `.env.testing` names `tang_kinh_cac_test`, then run:

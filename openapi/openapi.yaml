@@ -96,6 +96,15 @@ x-community-responses:
         schema: { $ref: '#/components/schemas/ErrorResponse' }
         example:
           error: { code: NOT_FOUND, message: The requested resource was not found., request_id: 01JD0EXAMPLE00000000000000 }
+  paymentOrderMissing: &paymentOrderMissing
+    description: No order with this reference belongs to the reader (another reader's order also returns 404).
+    headers:
+      X-Request-ID: { $ref: '#/components/headers/RequestId' }
+    content:
+      application/json:
+        schema: { $ref: '#/components/schemas/ErrorResponse' }
+        example:
+          error: { code: NOT_FOUND, message: The requested resource was not found., request_id: 01JD0EXAMPLE00000000000000 }
   bookMissing: &communityBookMissing
     description: The referenced book is missing or unpublished.
     headers:
@@ -345,6 +354,12 @@ x-community-parameters:
     name: per_page
     in: query
     schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+  paymentOrderReference: &paymentOrderReference
+    name: reference
+    in: path
+    required: true
+    description: The transfer reference, also used as the order identifier.
+    schema: { type: string, example: TKC7H2K9QXM }
   post: &communityPostId
     name: post
     in: path
@@ -720,6 +735,12 @@ paths:
                     cover_url: null
                     has_epub: false
                     has_audiobook: false
+                    price_vnd: null
+                    vip_price_vnd: null
+                    is_purchasable: false
+                    is_owned: false
+                    can_access: true
+                    access_reason: free
                 meta:
                   current_page: 1
                   per_page: 20
@@ -812,6 +833,12 @@ paths:
                   cover_url: null
                   has_epub: false
                   has_audiobook: false
+                  price_vnd: null
+                  vip_price_vnd: null
+                  is_purchasable: false
+                  is_owned: false
+                  can_access: true
+                  access_reason: free
                   available_content_types: []
         '401':
           description: The access token is missing, invalid, or revoked.
@@ -1445,6 +1472,12 @@ paths:
                     cover_url: null
                     has_epub: false
                     has_audiobook: false
+                    price_vnd: null
+                    vip_price_vnd: null
+                    is_purchasable: false
+                    is_owned: false
+                    can_access: true
+                    access_reason: free
                 meta:
                   current_page: 1
                   per_page: 20
@@ -1494,6 +1527,437 @@ paths:
                   fields:
                     per_page:
                       - The per page field must be between 1 and 50.
+                  request_id: 01JD0EXAMPLE00000000000000
+  /payments/vip-packages:
+    get:
+      tags: [Payments]
+      summary: List VIP packages with prices for the current reader
+      operationId: listVipPackages
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Active packages. Dates show what buying now would give this reader; renewal stacks on the current expiry.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VipPackageCollectionResponse' }
+              example:
+                data:
+                  - code: vip_1m
+                    name: VIP 1 tháng
+                    price_vnd: 69000
+                    duration_days: 30
+                    projected_starts_at: '2026-12-20T03:00:00Z'
+                    projected_expires_at: '2027-01-19T03:00:00Z'
+                    renewal_note: Thời gian mới được cộng nối tiếp sau hạn VIP hiện tại.
+        '401': *communityUnauthenticated
+  /payments/quote:
+    get:
+      tags: [Payments]
+      summary: Get the exact price for a book or VIP package without creating an order
+      operationId: getPaymentQuote
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: product_type, in: query, required: true, schema: { type: string, enum: [book, vip_package] } }
+        - { name: book_id, in: query, required: false, description: Required when product_type is book., schema: { type: integer, format: int64, minimum: 1 } }
+        - { name: package_code, in: query, required: false, description: Required when product_type is vip_package., schema: { type: string, maxLength: 32 } }
+      responses:
+        '200':
+          description: The quote. All amounts are whole VND computed by the server; an active VIP gets floor(10%) off a book.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentQuoteResponse' }
+              example:
+                data:
+                  product:
+                    type: book
+                    book: { id: 12, slug: tay-du-ky, title: Tây Du Ký, access_level: premium }
+                    vip_package: null
+                  list_price_vnd: 49000
+                  discount_vnd: 4900
+                  discount_reason: vip_member
+                  amount_vnd: 44100
+                  vip_duration_days: null
+                  vip_starts_at: null
+                  vip_expires_at: null
+                  benefits: Đọc ebook và nghe sách nói vĩnh viễn, kể cả khi VIP hết hạn.
+        '401': *communityUnauthenticated
+        '404':
+          description: The book is missing or unpublished, or the VIP package is unknown.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              examples:
+                bookNotFound:
+                  value:
+                    error: { code: BOOK_NOT_FOUND, message: The requested book was not found., request_id: 01JD0EXAMPLE00000000000000 }
+                vipPackageNotFound:
+                  value:
+                    error: { code: VIP_PACKAGE_NOT_FOUND, message: The VIP package was not found., request_id: 01JD0EXAMPLE00000000000000 }
+        '409':
+          description: The reader already owns this book; open it instead of paying again.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example:
+                error: { code: BOOK_ALREADY_OWNED, message: You already own this book., request_id: 01JD0EXAMPLE00000000000000 }
+        '422':
+          description: Invalid query, or BOOK_NOT_PURCHASABLE for a free book or a book with no price.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              examples:
+                validationError:
+                  value:
+                    error: { code: VALIDATION_ERROR, message: The request contains invalid fields., fields: { product_type: [The product type field is required.] }, request_id: 01JD0EXAMPLE00000000000000 }
+                bookNotPurchasable:
+                  value:
+                    error: { code: BOOK_NOT_PURCHASABLE, message: This book is not for sale., request_id: 01JD0EXAMPLE00000000000000 }
+  /payments/orders:
+    post:
+      tags: [Payments]
+      summary: Create an order, or return the reader's identical live pending order
+      operationId: createPaymentOrder
+      description: >-
+        Send only what to buy; any price field in the body is ignored. The
+        server freezes the quote into the order. If the reader already has a
+        pending, unexpired order for the same product, that order is returned
+        with 200 instead of creating a second one. Limited to 10 requests per
+        minute and a configured number of unpaid orders per reader.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [product_type]
+              properties:
+                product_type: { type: string, enum: [book, vip_package] }
+                book_id: { type: integer, format: int64, minimum: 1, description: Required when product_type is book. }
+                package_code: { type: string, maxLength: 32, description: Required when product_type is vip_package. }
+            examples:
+              book: { value: { product_type: book, book_id: 12 } }
+              vip: { value: { product_type: vip_package, package_code: vip_3m } }
+      responses:
+        '201':
+          description: Order created.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentOrderResponse' }
+              example:
+                data:
+                  reference: TKC7H2K9QXM
+                  status: pending
+                  review_reason: null
+                  refund_status: none
+                  product:
+                    type: vip_package
+                    book: null
+                    vip_package: { code: vip_1m, name: VIP 1 tháng }
+                  list_price_vnd: 69000
+                  discount_vnd: 0
+                  amount_vnd: 69000
+                  vip_duration_days: 30
+                  created_at: '2026-12-10T07:00:00Z'
+                  expires_at: '2026-12-10T07:30:00Z'
+                  paid_at: null
+                  instructions:
+                    bank_name: BIDV
+                    bank_bin: '970418'
+                    account_number: '0123456789'
+                    account_name: TANG KINH CAC
+                    amount_vnd: 69000
+                    transfer_content: TKC7H2K9QXM
+                    qr_payload: 00020101021238540010A00000072701240006970418011001234567890208QRIBFTTA53037045405690005802VN62150811TKC7H2K9QXM6304C0C4
+                    expires_at: '2026-12-10T07:30:00Z'
+                  support:
+                    contact: support@example.com
+                    message: Nếu bạn đã chuyển khoản nhưng đơn chưa cập nhật, đừng chuyển lại. Hãy liên hệ hỗ trợ kèm mã TKC7H2K9QXM.
+        '200':
+          description: The reader's existing identical pending order; show it instead of starting a second payment.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentOrderResponse' }
+        '401': *communityUnauthenticated
+        '404':
+          description: The book is missing or unpublished, or the VIP package is unknown.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example:
+                error: { code: VIP_PACKAGE_NOT_FOUND, message: The VIP package was not found., request_id: 01JD0EXAMPLE00000000000000 }
+        '409':
+          description: The reader already owns this book; open it instead of paying again.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example:
+                error: { code: BOOK_ALREADY_OWNED, message: You already own this book., request_id: 01JD0EXAMPLE00000000000000 }
+        '422':
+          description: Invalid body, or BOOK_NOT_PURCHASABLE for a free book or a book with no price.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example:
+                error: { code: BOOK_NOT_PURCHASABLE, message: This book is not for sale., request_id: 01JD0EXAMPLE00000000000000 }
+        '429':
+          description: TOO_MANY_PENDING_ORDERS (too many unpaid orders) or TOO_MANY_REQUESTS (rate limit).
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example:
+                error: { code: TOO_MANY_PENDING_ORDERS, message: You have too many unpaid orders. Pay or cancel one first., request_id: 01JD0EXAMPLE00000000000000 }
+        '503':
+          description: Checkout is switched off by the operator.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example:
+                error: { code: CHECKOUT_DISABLED, message: Purchasing is temporarily unavailable., request_id: 01JD0EXAMPLE00000000000000 }
+    get:
+      tags: [Payments]
+      summary: List the reader's orders, newest first (books and VIP together)
+      operationId: listPaymentOrders
+      security:
+        - bearerAuth: []
+      parameters: [*communityPage, *communityPerPage]
+      responses:
+        '200':
+          description: A page of the reader's orders. Items have the same shape as a single order.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/PaymentOrder' }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+        '401': *communityUnauthenticated
+        '422': *communityInvalid
+  /payments/orders/{reference}:
+    get:
+      tags: [Payments]
+      summary: Get one of the reader's orders (status polling and payment instructions)
+      description: Poll every 3-5 seconds while status is pending, and on app resume. Only the server marks an order paid.
+      operationId: getPaymentOrder
+      security:
+        - bearerAuth: []
+      parameters: [*paymentOrderReference]
+      responses:
+        '200':
+          description: The order.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentOrderResponse' }
+        '401': *communityUnauthenticated
+        '404': *paymentOrderMissing
+  /payments/orders/{reference}/cancel:
+    post:
+      tags: [Payments]
+      summary: Cancel an unpaid order
+      description: >-
+        Allowed only while pending; repeating it on a cancelled order returns the
+        order unchanged. Cancelling moves no money. If the reader still transfers
+        money afterwards, the order goes to under_review.
+      operationId: cancelPaymentOrder
+      security:
+        - bearerAuth: []
+      parameters: [*paymentOrderReference]
+      responses:
+        '200':
+          description: The cancelled order.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentOrderResponse' }
+        '401': *communityUnauthenticated
+        '404': *paymentOrderMissing
+        '409':
+          description: The order is paid, expired, or under review.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example:
+                error: { code: ORDER_NOT_CANCELLABLE, message: Only unpaid orders can be cancelled., request_id: 01JD0EXAMPLE00000000000000 }
+        '429': *communityLimited
+  /me/library:
+    get:
+      tags: [Payments]
+      summary: List books the reader owns, newest purchase first
+      description: Revoked ownerships (refunds with access revoked) are not listed. Ownership never expires with VIP.
+      operationId: listOwnedBooks
+      security:
+        - bearerAuth: []
+      parameters: [*communityPage, *communityPerPage]
+      responses:
+        '200':
+          description: A page of owned books.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/OwnedBook' }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+              example:
+                data:
+                  - book: { id: 12, slug: tam-quoc-dien-nghia, title: Tam Quốc Diễn Nghĩa, access_level: premium }
+                    acquired_at: '2026-12-10T07:05:14Z'
+                    order_reference: TKC7H2K9QXM
+                meta: { current_page: 1, per_page: 20, total: 1, last_page: 1 }
+        '401': *communityUnauthenticated
+        '422': *communityInvalid
+  /me/membership:
+    get:
+      tags: [Payments]
+      summary: Get VIP status and every purchased period
+      operationId: getMembership
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Current VIP state and period history, newest first.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Membership' }
+              example:
+                data:
+                  is_active: true
+                  expires_at: '2027-01-19T03:00:00Z'
+                  periods:
+                    - { order_reference: TKC7H2K9QXM, package_code: vip_1m, starts_at: '2026-12-20T03:00:00Z', ends_at: '2027-01-19T03:00:00Z', revoked_at: null }
+        '401': *communityUnauthenticated
+  /payments/sepay/webhook:
+    post:
+      tags: [Payments (server-to-server)]
+      summary: SePay incoming-transfer notification
+      description: >-
+        Not for the Android app. Authenticated by the SePay API key header
+        (Authorization: Apikey <key>), not Sanctum. Every accepted notice is
+        stored as evidence, then matched to an order by the TKC reference in
+        content: an exact in-window transfer pays the order and grants the book
+        or VIP period; anything else is kept for support review. A repeated id
+        changes nothing and still returns 200.
+        transactionDate is Vietnam local time. Only a failure to store returns
+        5xx, which makes SePay retry.
+      operationId: receiveSepayWebhook
+      security:
+        - sepayApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Field names as SePay sends them. Unknown fields are kept in the stored raw payload.
+              required: [id, gateway, transactionDate, accountNumber, content, transferType, transferAmount]
+              properties:
+                id: { type: integer, format: int64, minimum: 1, description: SePay transaction ID; the deduplication key. }
+                gateway: { type: string, maxLength: 64 }
+                transactionDate: { type: string, example: '2026-12-10 14:05:12', description: 'Bank time (Asia/Ho_Chi_Minh), Y-m-d H:i:s.' }
+                accountNumber: { type: string, maxLength: 64 }
+                subAccount: { type: string, nullable: true, maxLength: 64, description: The VA number when the transfer went to a virtual account. }
+                code: { type: string, nullable: true }
+                content: { type: string, nullable: true, description: The transfer description searched for the TKC reference. }
+                transferType: { type: string, enum: [in, out] }
+                transferAmount: { type: integer, minimum: 0 }
+                accumulated: { type: integer, nullable: true }
+                referenceCode: { type: string, nullable: true, maxLength: 128 }
+                description: { type: string, nullable: true }
+            example:
+              id: 92704
+              gateway: BIDV
+              transactionDate: '2026-12-10 14:05:12'
+              accountNumber: '8810123456789'
+              subAccount: '96247TKC0001'
+              code: null
+              content: TKC7H2K9QXM chuyen tien
+              transferType: in
+              transferAmount: 69000
+              accumulated: 1269000
+              referenceCode: FT26344123456
+              description: BankAPINotify TKC7H2K9QXM chuyen tien
+      responses:
+        '200':
+          description: Stored and processed (paid, sent to review, or kept unmatched), or ignored as a duplicate.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success]
+                properties:
+                  success: { type: boolean, enum: [true] }
+              example: { success: true }
+        '401':
+          description: Missing or wrong SePay API key.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example:
+                error: { code: UNAUTHENTICATED, message: Authentication is required., request_id: 01JD0EXAMPLE00000000000000 }
+        '422':
+          description: The payload does not have the SePay shape.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: The request contains invalid fields.
+                  fields: { transferAmount: [The transfer amount field must be an integer.] }
                   request_id: 01JD0EXAMPLE00000000000000
   /health:
     get:
@@ -2018,6 +2482,11 @@ components:
       type: http
       scheme: bearer
       bearerFormat: Opaque token
+    sepayApiKey:
+      type: apiKey
+      in: header
+      name: Authorization
+      description: 'Value is "Apikey <SEPAY_WEBHOOK_API_KEY>".'
   headers:
     RequestId:
       description: Server-generated identifier used to correlate a response with logs.
@@ -2444,6 +2913,12 @@ components:
         - cover_url
         - has_epub
         - has_audiobook
+        - price_vnd
+        - vip_price_vnd
+        - is_purchasable
+        - is_owned
+        - can_access
+        - access_reason
       properties:
         id:
           type: integer
@@ -2481,6 +2956,34 @@ components:
           type: boolean
         has_audiobook:
           type: boolean
+        price_vnd:
+          type: integer
+          minimum: 1
+          nullable: true
+          description: Purchase price in VND. Null means the book is not for sale.
+        vip_price_vnd:
+          type: integer
+          minimum: 0
+          nullable: true
+          description: Price an active VIP member would pay, after the VIP discount.
+        is_purchasable:
+          type: boolean
+          description: True when the book has a price and the reader does not own it yet.
+        is_owned:
+          type: boolean
+          description: True when the reader holds an active ownership of this book.
+        can_access:
+          type: boolean
+          description: True when the reader can open the book's EPUB and audiobook.
+        access_reason:
+          type: string
+          nullable: true
+          enum:
+            - free
+            - owned
+            - vip
+            - null
+          description: Why the reader can open the book; null when they cannot.
     Genre:
       type: object
       required:
@@ -2684,6 +3187,152 @@ components:
         - data
       properties:
         data: {}
+    VipPackageCollectionResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            type: object
+            required: [code, name, price_vnd, duration_days, projected_starts_at, projected_expires_at, renewal_note]
+            properties:
+              code: { type: string, example: vip_1m }
+              name: { type: string }
+              price_vnd: { type: integer, minimum: 1 }
+              duration_days: { type: integer, minimum: 1 }
+              projected_starts_at: { type: string, format: date-time, description: 'max(now, current VIP expiry).' }
+              projected_expires_at: { type: string, format: date-time }
+              renewal_note: { type: string }
+    PaymentQuoteResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [product, list_price_vnd, discount_vnd, discount_reason, amount_vnd, vip_duration_days, vip_starts_at, vip_expires_at, benefits]
+          properties:
+            product: { $ref: '#/components/schemas/PaymentProduct' }
+            list_price_vnd: { type: integer, minimum: 1 }
+            discount_vnd: { type: integer, minimum: 0, description: 'floor(list_price_vnd x 10 / 100) for an active VIP buying a book; otherwise 0.' }
+            discount_reason: { type: string, nullable: true, enum: [vip_member] }
+            amount_vnd: { type: integer, minimum: 1, description: The exact amount to transfer. }
+            vip_duration_days: { type: integer, nullable: true }
+            vip_starts_at: { type: string, format: date-time, nullable: true, description: Projected; the real start is set when payment is confirmed. }
+            vip_expires_at: { type: string, format: date-time, nullable: true }
+            benefits: { type: string }
+    PaymentProduct:
+      type: object
+      required: [type, book, vip_package]
+      properties:
+        type: { type: string, enum: [book, vip_package] }
+        book:
+          type: object
+          nullable: true
+          required: [id, slug, title, access_level]
+          properties:
+            id: { type: integer, format: int64 }
+            slug: { type: string }
+            title: { type: string }
+            access_level: { type: string, enum: [free, vip, premium] }
+        vip_package:
+          type: object
+          nullable: true
+          required: [code, name]
+          properties:
+            code: { type: string }
+            name: { type: string }
+    PaymentOrderResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/PaymentOrder' }
+    PaymentOrder:
+      type: object
+      required: [reference, status, review_reason, refund_status, product, list_price_vnd, discount_vnd, amount_vnd, vip_duration_days, created_at, expires_at, paid_at, fulfilment, instructions, support]
+      properties:
+        reference: { type: string, pattern: '^TKC[0-9A-HJKMNP-TV-Z]{8}$', description: Transfer reference and order identifier. }
+        status:
+          type: string
+          enum: [pending, paid, expired, cancelled, under_review]
+          description: >-
+            pending = waiting for the transfer; paid = confirmed and access granted;
+            expired = window passed with no matching transfer; cancelled = cancelled
+            by the reader; under_review = money arrived but needs support.
+        review_reason: { type: string, nullable: true, enum: [amount_mismatch, late, already_owned, order_closed], description: Set only when status is under_review. }
+        refund_status: { type: string, enum: [none, pending, completed] }
+        product: { $ref: '#/components/schemas/PaymentProduct' }
+        list_price_vnd: { type: integer, minimum: 1 }
+        discount_vnd: { type: integer, minimum: 0 }
+        amount_vnd: { type: integer, minimum: 1, description: Frozen at creation; later price changes never alter it. }
+        vip_duration_days: { type: integer, nullable: true }
+        created_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time, description: Pay before this time (bank time). }
+        paid_at: { type: string, format: date-time, nullable: true }
+        fulfilment:
+          type: object
+          nullable: true
+          description: What the order granted; null until it is paid. revoked_at is set when a refund revoked the access.
+          required: [type, book_id, acquired_at, starts_at, ends_at, revoked_at]
+          properties:
+            type: { type: string, enum: [book_ownership, vip_period] }
+            book_id: { type: integer, format: int64, nullable: true, description: Set for book_ownership. }
+            acquired_at: { type: string, format: date-time }
+            starts_at: { type: string, format: date-time, nullable: true, description: Set for vip_period. }
+            ends_at: { type: string, format: date-time, nullable: true, description: Set for vip_period. }
+            revoked_at: { type: string, format: date-time, nullable: true }
+        instructions:
+          type: object
+          nullable: true
+          description: Only while status is pending and expires_at is in the future; null otherwise.
+          required: [bank_name, bank_bin, account_number, account_name, amount_vnd, transfer_content, qr_payload, expires_at]
+          properties:
+            bank_name: { type: string }
+            bank_bin: { type: string }
+            account_number: { type: string, description: The SePay virtual account to transfer to. }
+            account_name: { type: string }
+            amount_vnd: { type: integer, minimum: 1 }
+            transfer_content: { type: string, description: Must appear unchanged in the transfer description. }
+            qr_payload: { type: string, description: VietQR (EMVCo) string with amount and content prefilled. Render it as a QR image as-is; do not rebuild it from the other fields. }
+            expires_at: { type: string, format: date-time }
+        support:
+          type: object
+          required: [contact, message]
+          properties:
+            contact: { type: string, nullable: true }
+            message: { type: string, nullable: true, description: Shown while pending or under_review so the reader does not pay twice. }
+    OwnedBook:
+      type: object
+      required: [book, acquired_at, order_reference]
+      properties:
+        book:
+          type: object
+          required: [id, slug, title, access_level]
+          properties:
+            id: { type: integer, format: int64 }
+            slug: { type: string }
+            title: { type: string }
+            access_level: { type: string, enum: [free, vip, premium] }
+        acquired_at: { type: string, format: date-time }
+        order_reference: { type: string, nullable: true, description: Null for a book granted by support without an order. }
+    Membership:
+      type: object
+      required: [is_active, expires_at, periods]
+      properties:
+        is_active: { type: boolean }
+        expires_at: { type: string, format: date-time, nullable: true }
+        periods:
+          type: array
+          items: { $ref: '#/components/schemas/VipPeriod' }
+    VipPeriod:
+      type: object
+      required: [order_reference, package_code, starts_at, ends_at, revoked_at]
+      properties:
+        order_reference: { type: string }
+        package_code: { type: string }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+        revoked_at: { type: string, format: date-time, nullable: true, description: Set when a refund revoked this period. }
     ErrorResponse:
       type: object
       required:
