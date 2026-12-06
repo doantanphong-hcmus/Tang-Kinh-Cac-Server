@@ -74,6 +74,12 @@ final class BookResourceTest extends TestCase
                     'cover_url' => null,
                     'has_epub' => false,
                     'has_audiobook' => false,
+                    'price_vnd' => null,
+                    'vip_price_vnd' => null,
+                    'is_purchasable' => false,
+                    'is_owned' => false,
+                    'can_access' => true,
+                    'access_reason' => 'free',
                 ],
             ]);
     }
@@ -144,6 +150,12 @@ final class BookResourceTest extends TestCase
                     'cover_url' => null,
                     'has_epub' => false,
                     'has_audiobook' => false,
+                    'price_vnd' => null,
+                    'vip_price_vnd' => null,
+                    'is_purchasable' => false,
+                    'is_owned' => false,
+                    'can_access' => true,
+                    'access_reason' => 'free',
                     'available_content_types' => [],
                 ],
             ]);

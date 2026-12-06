@@ -10,6 +10,7 @@ use App\Http\Requests\Api\V1\ListBooksRequest;
 use App\Http\Resources\Api\V1\BookCollection;
 use App\Http\Resources\Api\V1\BookDetailResource;
 use App\Models\Book;
+use Illuminate\Http\Request;
 
 final class BookController extends Controller
 {
@@ -19,6 +20,7 @@ final class BookController extends Controller
         $query = Book::query()
             ->visibleToReaders()
             ->withContentAvailability()
+            ->withOwnershipOf($request->user())
             ->with('author');
 
         if ($filters['q'] !== null) {
@@ -48,11 +50,12 @@ final class BookController extends Controller
         return new BookCollection($query->paginate($filters['per_page']));
     }
 
-    public function show(string $book): BookDetailResource
+    public function show(Request $request, string $book): BookDetailResource
     {
         $query = Book::query()
             ->visibleToReaders()
-            ->withContentAvailability();
+            ->withContentAvailability()
+            ->withOwnershipOf($request->user());
 
         if (ctype_digit($book)) {
             $query->whereKey((int) $book);

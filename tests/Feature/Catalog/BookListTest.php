@@ -6,6 +6,7 @@ namespace Tests\Feature\Catalog;
 
 use App\Models\Book;
 use App\Models\BookFile;
+use App\Models\BookOwnership;
 use App\Models\Genre;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
@@ -197,6 +198,35 @@ final class BookListTest extends TestCase
 
         // This generous ceiling catches accidental unbounded work without pretending to be a load benchmark.
         $this->assertLessThan(2_000, $elapsedMilliseconds);
+    }
+
+    public function test_reports_price_ownership_and_access_for_the_reader_without_extra_queries(): void
+    {
+        $reader = User::factory()->vip()->create();
+        $free = Book::factory()->published()->create(['title' => 'A Free']);
+        $ownedPremium = Book::factory()->published()->premium(49000)->create(['title' => 'B Owned Premium']);
+        $lockedPremium = Book::factory()->published()->premium(59000)->create(['title' => 'C Locked Premium']);
+        $vipBook = Book::factory()->published()->vip()->create(['title' => 'D Vip', 'price_vnd' => 49000]);
+        $revoked = Book::factory()->published()->premium(49000)->create(['title' => 'E Revoked']);
+        BookOwnership::factory()->for($reader)->for($ownedPremium)->create();
+        BookOwnership::factory()->for($reader)->for($revoked)->create(['revoked_at' => now()]);
+        // Another reader's ownership must not leak into this reader's flags.
+        BookOwnership::factory()->for($lockedPremium)->create();
+        Sanctum::actingAs($reader);
+        $this->expectsDatabaseQueryCount(3);
+
+        $books = $this->getJson('/api/v1/books')->assertOk()->json('data');
+
+        $flags = array_map(fn (array $book): array => array_intersect_key($book, array_flip([
+            'id', 'price_vnd', 'vip_price_vnd', 'is_purchasable', 'is_owned', 'can_access', 'access_reason',
+        ])), $books);
+        $this->assertSame([
+            ['id' => $free->id, 'price_vnd' => null, 'vip_price_vnd' => null, 'is_purchasable' => false, 'is_owned' => false, 'can_access' => true, 'access_reason' => 'free'],
+            ['id' => $ownedPremium->id, 'price_vnd' => 49000, 'vip_price_vnd' => 44100, 'is_purchasable' => false, 'is_owned' => true, 'can_access' => true, 'access_reason' => 'owned'],
+            ['id' => $lockedPremium->id, 'price_vnd' => 59000, 'vip_price_vnd' => 53100, 'is_purchasable' => true, 'is_owned' => false, 'can_access' => false, 'access_reason' => null],
+            ['id' => $vipBook->id, 'price_vnd' => 49000, 'vip_price_vnd' => 44100, 'is_purchasable' => true, 'is_owned' => false, 'can_access' => true, 'access_reason' => 'vip'],
+            ['id' => $revoked->id, 'price_vnd' => 49000, 'vip_price_vnd' => 44100, 'is_purchasable' => true, 'is_owned' => false, 'can_access' => false, 'access_reason' => null],
+        ], $flags);
     }
 
     #[DataProvider('invalidFilters')]

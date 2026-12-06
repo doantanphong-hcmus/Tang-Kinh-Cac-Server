@@ -9,6 +9,7 @@ use App\Models\Book;
 use App\Models\BookAlternativeTitle;
 use App\Models\BookFile;
 use App\Models\BookKeyword;
+use App\Models\BookOwnership;
 use App\Models\Genre;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
@@ -97,6 +98,12 @@ final class BookDetailTest extends TestCase
                     'cover_url' => null,
                     'has_epub' => true,
                     'has_audiobook' => true,
+                    'price_vnd' => null,
+                    'vip_price_vnd' => null,
+                    'is_purchasable' => false,
+                    'is_owned' => false,
+                    'can_access' => true,
+                    'access_reason' => 'free',
                     'available_content_types' => ['epub', 'audiobook'],
                 ],
             ]);
@@ -112,6 +119,29 @@ final class BookDetailTest extends TestCase
         $this->getJson('/api/v1/books/truyen-kieu')
             ->assertOk()
             ->assertJsonPath('data.id', $book->id);
+    }
+
+    public function test_detail_reports_locked_vip_book_for_standard_reader_and_owned_book_after_purchase(): void
+    {
+        $reader = User::factory()->create();
+        $book = Book::factory()->published()->vip()->create(['price_vnd' => 49000]);
+        Sanctum::actingAs($reader);
+
+        $this->getJson("/api/v1/books/{$book->id}")
+            ->assertOk()
+            ->assertJsonPath('data.is_purchasable', true)
+            ->assertJsonPath('data.is_owned', false)
+            ->assertJsonPath('data.can_access', false)
+            ->assertJsonPath('data.access_reason', null);
+
+        BookOwnership::factory()->for($reader)->for($book)->create();
+
+        $this->getJson("/api/v1/books/{$book->slug}")
+            ->assertOk()
+            ->assertJsonPath('data.is_purchasable', false)
+            ->assertJsonPath('data.is_owned', true)
+            ->assertJsonPath('data.can_access', true)
+            ->assertJsonPath('data.access_reason', 'owned');
     }
 
     public function test_returns_404_for_missing_book(): void

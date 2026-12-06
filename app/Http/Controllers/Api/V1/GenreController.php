@@ -46,6 +46,7 @@ final class GenreController extends Controller
         $books = $genreModel->books()
             ->visibleToReaders()
             ->withContentAvailability()
+            ->withOwnershipOf($request->user())
             ->with('author')
             ->orderBy('books.title')
             ->orderBy('books.id')

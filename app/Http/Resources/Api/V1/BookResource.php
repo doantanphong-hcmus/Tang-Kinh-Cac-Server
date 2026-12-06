@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Resources\Api\V1;
 
+use App\Actions\Payments\QuotePurchase;
 use App\Models\Book;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -18,6 +19,9 @@ class BookResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $isOwned = $this->isOwnedBy($request->user());
+        $accessReason = $this->accessReasonFor($request->user());
+
         return [
             'id' => $this->id,
             'slug' => $this->slug,
@@ -35,6 +39,15 @@ class BookResource extends JsonResource
             'cover_url' => null,
             'has_epub' => (bool) ($this->has_epub ?? false),
             'has_audiobook' => (bool) ($this->has_audiobook ?? false),
+            'price_vnd' => $this->price_vnd,
+            'vip_price_vnd' => $this->price_vnd === null
+                ? null
+                : $this->price_vnd - QuotePurchase::vipDiscount($this->price_vnd, (int) config('payments.vip_discount_percent')),
+            // The database keeps free books unpriced, so a price means the book is for sale.
+            'is_purchasable' => $this->price_vnd !== null && ! $isOwned,
+            'is_owned' => $isOwned,
+            'can_access' => $accessReason !== null,
+            'access_reason' => $accessReason,
         ];
     }
 }
