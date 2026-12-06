@@ -22,7 +22,7 @@ final class CreateSignedMediaUrl
             $parameters['member'] = $member->id;
         }
 
-        // The signed member ID lets VIP streams check current membership without a bearer header.
+        // The signed member ID lets non-free streams re-check VIP or ownership without a bearer header.
         return URL::temporarySignedRoute($route, $expiresAt, $parameters);
     }
 }

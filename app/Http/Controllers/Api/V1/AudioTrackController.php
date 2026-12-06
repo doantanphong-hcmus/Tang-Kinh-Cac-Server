@@ -49,7 +49,7 @@ final class AudioTrackController extends Controller
                     streamUrl: $createSignedMediaUrl->handle(
                         $track,
                         $expiresAt,
-                        $bookModel->access_level === BookAccessLevel::Vip ? $request->user() : null,
+                        $bookModel->access_level !== BookAccessLevel::Free ? $request->user() : null,
                     ),
                     expiresAt: $expiresAt,
                 ))->resolve($request),

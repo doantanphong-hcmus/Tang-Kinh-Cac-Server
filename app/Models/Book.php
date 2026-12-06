@@ -90,6 +90,42 @@ class Book extends Model
     }
 
     /**
+     * @return HasMany<BookOwnership, $this>
+     */
+    public function ownerships(): HasMany
+    {
+        return $this->hasMany(BookOwnership::class);
+    }
+
+    /**
+     * Plan §6.1, the single access rule for catalog flags and media delivery.
+     *
+     * @return 'free'|'owned'|'vip'|null null when the reader cannot open the book
+     */
+    public function accessReasonFor(?User $user): ?string
+    {
+        if ($this->access_level === BookAccessLevel::Free) {
+            return 'free';
+        }
+
+        if ($this->isOwnedBy($user)) {
+            return 'owned';
+        }
+
+        return $this->access_level === BookAccessLevel::Vip && $user?->hasActiveVip() === true ? 'vip' : null;
+    }
+
+    public function isOwnedBy(?User $user): bool
+    {
+        // Catalog queries preload is_owned for the current reader (withOwnershipOf), so lists avoid N+1.
+        if (array_key_exists('is_owned', $this->attributes)) {
+            return (bool) $this->attributes['is_owned'];
+        }
+
+        return $user?->ownsBook($this) === true;
+    }
+
+    /**
      * @return array<string, string>
      */
     protected function casts(): array
@@ -128,6 +164,20 @@ class Book extends Model
             'files as has_audiobook' => fn (Builder $files): Builder => $files
                 ->where('type', BookFileType::Audio->value)
                 ->where('is_active', true),
+        ]);
+    }
+
+    /**
+     * @param  Builder<Book>  $query
+     * @return Builder<Book>
+     */
+    #[Scope]
+    protected function withOwnershipOf(Builder $query, ?User $user): Builder
+    {
+        return $query->withExists([
+            'ownerships as is_owned' => fn (Builder $ownerships): Builder => $ownerships
+                ->where('user_id', $user?->id)
+                ->whereNull('revoked_at'),
         ]);
     }
 

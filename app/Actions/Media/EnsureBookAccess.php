@@ -14,14 +14,7 @@ final class EnsureBookAccess
 {
     public function forUser(Book $book, ?User $user): void
     {
-        $isGranted = match ($book->access_level) {
-            BookAccessLevel::Free => true,
-            BookAccessLevel::Vip => $user?->hasActiveVip() === true,
-            // shortcut: ownership is not checked yet, so premium is closed to everyone; PAY06 adds the ownership rule.
-            BookAccessLevel::Premium => false,
-        };
-
-        if (! $isGranted) {
+        if ($book->accessReasonFor($user) === null) {
             throw new ContentAccessDenied;
         }
     }

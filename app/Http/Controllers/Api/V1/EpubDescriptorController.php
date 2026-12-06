@@ -42,7 +42,7 @@ final class EpubDescriptorController extends Controller
             downloadUrl: $createSignedMediaUrl->handle(
                 $file,
                 $expiresAt,
-                $bookModel->access_level === BookAccessLevel::Vip ? $request->user() : null,
+                $bookModel->access_level !== BookAccessLevel::Free ? $request->user() : null,
             ),
             expiresAt: $expiresAt,
         );

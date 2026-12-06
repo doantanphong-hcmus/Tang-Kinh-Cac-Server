@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
@@ -38,6 +39,21 @@ class User extends Authenticatable
     public function hasActiveVip(): bool
     {
         return $this->vip_expires_at?->isFuture() === true;
+    }
+
+    public function ownsBook(Book $book): bool
+    {
+        return BookOwnership::query()
+            ->where('user_id', $this->id)
+            ->where('book_id', $book->id)
+            ->whereNull('revoked_at')
+            ->exists();
+    }
+
+    /** @return HasMany<VipPeriod, $this> */
+    public function vipPeriods(): HasMany
+    {
+        return $this->hasMany(VipPeriod::class);
     }
 
     /** @return BelongsToMany<User, $this> */
