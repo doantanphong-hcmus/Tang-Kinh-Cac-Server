@@ -99,6 +99,8 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            // Laravel writes timestamps without an offset, so timestamptz columns are only correct when the session matches the app's UTC.
+            'timezone' => 'UTC',
         ],
 
         'sqlsrv' => [
