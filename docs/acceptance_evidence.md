@@ -87,3 +87,20 @@ The release audit was run on Windows against the dedicated `tang_kinh_cac_test` 
 - Review and revoke Sanctum tokens after a database restore when the backup may contain sessions that should no longer be active.
 
 No unresolved severity-critical or severity-high backend defect is recorded. The release candidate is accepted with the real-device Android smoke test as the explicit pre-production exception above.
+
+## PAY19 payment security and quality audit
+
+The payment audit was run on 2026-12-06 on Windows against the dedicated `tang_kinh_cac_test` PostgreSQL database after PAY01 through PAY18a.
+
+- **Webhook authentication:** `POST /api/v1/payments/sepay/webhook` accepts only the exact `Apikey <key>` header, compared in constant time. A missing, wrong, or `Bearer` key, or an unset server key, returns `401` and stores nothing. The stored payload holds the JSON body only, never the header.
+- **Secrets:** No tracked file or commit contains a SePay key. `.env.example` keeps `SEPAY_WEBHOOK_API_KEY` empty, and no payment code logs the key, the header, or a debug dump.
+- **Order authorization:** Every payment and `/me` route requires `auth:sanctum`. Order reads and cancels are scoped to the signed-in reader, and another reader's order returns `404`, as the tests show.
+- **Rate limits:** Order creation and cancellation share a limit of 10 per minute per reader, with a tested `429`. The webhook and quote have no rate limit; the webhook is protected by its key.
+- **Storage paths:** No payment, library, or membership response exposes a storage path or file name.
+- `migrate:fresh --seed` ran from an empty database, and the seeders created 2 users, 12 books, and 20 media records.
+- The full suite passed with 352 tests. Pint, PHPStan, Composer platform checks, and `git diff --check` passed.
+
+### Open findings
+
+- **High, dependency:** `composer audit --locked` reported 19 advisories published on 2026-12-03 and 2026-12-04. They affect `laravel/framework` v13.42.0 (one high, numeric validation resource exhaustion; fixed in v13.44.1) and `symfony/http-kernel`, `symfony/mailer`, and `symfony/routing` v8.1.10–v8.1.11 (fixed in v8.1.12). The fix is a patch update inside the existing `composer.json` constraints, which needs owner approval before it is applied. This finding blocks PAY21 sign-off until it is closed.
+- **Low, tooling:** The standalone YAML lint of `openapi.yaml` stops at its default limit of 128 aliases. The contract test parses the same file with a higher limit and passes. This predates the payment work.
