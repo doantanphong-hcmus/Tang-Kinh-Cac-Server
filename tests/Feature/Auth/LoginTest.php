@@ -41,6 +41,8 @@ class LoginTest extends TestCase
                     'email' => 'reader@example.com',
                     'role' => $user->role->value,
                     'membership' => 'standard',
+                    'avatar_url' => null,
+                    'cover_url' => null,
                 ],
             ],
         ]);

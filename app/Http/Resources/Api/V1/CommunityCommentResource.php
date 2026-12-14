@@ -41,14 +41,14 @@ final class CommunityCommentResource extends JsonResource
         ];
     }
 
-    /** @return array{id: int, username: string, full_name: string, avatar_url: null} */
+    /** @return array{id: int, username: string, full_name: string, avatar_url: string|null} */
     private function authorSummary(User $author): array
     {
         return [
             'id' => $author->id,
             'username' => $author->username,
             'full_name' => $author->full_name,
-            'avatar_url' => null,
+            'avatar_url' => $author->profileImageUrl('avatar'),
         ];
     }
 }

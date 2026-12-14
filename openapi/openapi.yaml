@@ -255,7 +255,8 @@ x-community-responses:
             id: 7
             username: reader.one
             full_name: Nguyen Van An
-            avatar_url: null
+            avatar_url: https://api.example.test/api/v1/users/7/avatar?v=10e46d18&signature=3f1c9a
+            cover_url: null
             follower_count: 12
             following_count: 3
             is_following: true
@@ -429,6 +430,8 @@ paths:
                     email: reader@example.com
                     role: reader
                     membership: standard
+                    avatar_url: null
+                    cover_url: null
         '401':
           description: Invalid credentials
           headers:
@@ -502,6 +505,8 @@ paths:
                   email: reader@example.com
                   role: reader
                   membership: standard
+                  avatar_url: null
+                  cover_url: null
         '401':
           description: The access token is missing, invalid, or revoked.
           headers:
@@ -599,6 +604,8 @@ paths:
                     email: reader@example.com
                     role: reader
                     membership: standard
+                    avatar_url: null
+                    cover_url: null
         '409':
           description: The normalized email address or username is already used.
           headers:
@@ -1874,6 +1881,121 @@ paths:
                   periods:
                     - { order_reference: TKC7H2K9QXM, package_code: vip_1m, starts_at: '2026-12-20T03:00:00Z', ends_at: '2027-01-19T03:00:00Z', revoked_at: null }
         '401': *communityUnauthenticated
+  /me/avatar:
+    post:
+      tags: [Profile]
+      summary: Upload or replace the caller's avatar
+      operationId: uploadAvatar
+      description: Send multipart/form-data with POST. The previous image is deleted. Returns the updated user.
+      security:
+        - bearerAuth: []
+      requestBody: &profileImageUpload
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image]
+              properties:
+                image:
+                  type: string
+                  format: binary
+                  description: JPEG, PNG, or WebP; max 5 MB; max 8000×8000 px
+      responses: &profileImageUploaded
+        '200':
+          description: Image stored; the user now carries its new URL.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CurrentUserResponse' }
+        '401': *communityUnauthenticated
+        '422': *communityInvalid
+        '429': *communityLimited
+    delete:
+      tags: [Profile]
+      summary: Remove the caller's avatar
+      operationId: deleteAvatar
+      security:
+        - bearerAuth: []
+      responses: &profileImageDeleted
+        '204':
+          description: Image removed, or there was none; no response body.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+        '401': *communityUnauthenticated
+        '429': *communityLimited
+  /me/cover:
+    post:
+      tags: [Profile]
+      summary: Upload or replace the caller's profile cover
+      operationId: uploadCover
+      description: Send multipart/form-data with POST. The previous image is deleted. Returns the updated user.
+      security:
+        - bearerAuth: []
+      requestBody: *profileImageUpload
+      responses: *profileImageUploaded
+    delete:
+      tags: [Profile]
+      summary: Remove the caller's profile cover
+      operationId: deleteCover
+      security:
+        - bearerAuth: []
+      responses: *profileImageDeleted
+  /users/{user}/avatar:
+    get:
+      tags: [Profile]
+      summary: Download a user's avatar through its signed URL
+      operationId: downloadAvatar
+      description: >-
+        Public: use the avatar_url from a user or author object unchanged, with
+        no bearer token. The URL does not expire; it changes on every upload,
+        so it may be cached.
+      security: []
+      parameters: &profileImageParameters
+        - *communityUserId
+        - name: v
+          in: query
+          required: true
+          description: Image version included in the signed URL.
+          schema: { type: string }
+        - name: signature
+          in: query
+          required: true
+          description: URL signature covering the path and query parameters.
+          schema: { type: string }
+      responses: &profileImageDownload
+        '200':
+          description: Image binary stream.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+            Content-Type: { schema: { type: string } }
+            Content-Length: { schema: { type: integer } }
+            Cache-Control: { schema: { type: string } }
+          content:
+            image/*:
+              schema: { type: string, format: binary }
+        '403':
+          description: The signed URL is invalid.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example:
+                error: { code: INVALID_MEDIA_SIGNATURE, message: The media signature is invalid or has expired., request_id: 01JD0EXAMPLE00000000000000 }
+        '404': *communityMissing
+  /users/{user}/cover:
+    get:
+      tags: [Profile]
+      summary: Download a user's profile cover through its signed URL
+      operationId: downloadCover
+      description: >-
+        Public: use the cover_url from a user or profile object unchanged, with
+        no bearer token. The URL does not expire; it changes on every upload.
+      security: []
+      parameters: *profileImageParameters
+      responses: *profileImageDownload
   /payments/sepay/webhook:
     post:
       tags: [Payments (server-to-server)]
@@ -2641,12 +2763,13 @@ components:
         read_at: { type: string, format: date-time, nullable: true }
     CommunityProfile:
       type: object
-      required: [id, username, full_name, avatar_url, follower_count, following_count, is_following]
+      required: [id, username, full_name, avatar_url, cover_url, follower_count, following_count, is_following]
       properties:
         id: { type: integer }
         username: { type: string }
         full_name: { type: string }
         avatar_url: { type: string, format: uri, nullable: true }
+        cover_url: { type: string, format: uri, nullable: true }
         follower_count: { type: integer }
         following_count: { type: integer }
         is_following: { type: boolean }
@@ -3155,6 +3278,8 @@ components:
         - email
         - role
         - membership
+        - avatar_url
+        - cover_url
       properties:
         id:
           type: integer
@@ -3181,6 +3306,8 @@ components:
           enum:
             - standard
             - vip
+        avatar_url: { type: string, format: uri, nullable: true, description: Public signed URL; load it without a bearer token }
+        cover_url: { type: string, format: uri, nullable: true, description: Public signed URL; load it without a bearer token }
     SuccessResponse:
       type: object
       required:

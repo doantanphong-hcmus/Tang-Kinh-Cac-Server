@@ -27,7 +27,7 @@ final class CommunityPostResource extends JsonResource
                 'id' => $this->author->id,
                 'username' => $this->author->username,
                 'full_name' => $this->author->full_name,
-                'avatar_url' => null,
+                'avatar_url' => $this->author->profileImageUrl('avatar'),
             ],
             'status' => $this->status,
             'visibility' => $this->visibility,

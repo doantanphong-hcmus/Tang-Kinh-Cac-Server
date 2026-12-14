@@ -27,6 +27,8 @@ final class UserResource extends JsonResource
             'email' => $this->email,
             'role' => $this->role->value,
             'membership' => $this->hasActiveVip() ? 'vip' : 'standard',
+            'avatar_url' => $this->profileImageUrl('avatar'),
+            'cover_url' => $this->profileImageUrl('cover'),
         ];
     }
 }

@@ -20,6 +20,7 @@ use App\Http\Controllers\Api\V1\LogoutController;
 use App\Http\Controllers\Api\V1\MediaDownloadController;
 use App\Http\Controllers\Api\V1\PaymentOrderController;
 use App\Http\Controllers\Api\V1\PaymentQuoteController;
+use App\Http\Controllers\Api\V1\ProfileImageController;
 use App\Http\Controllers\Api\V1\ReaderEntitlementController;
 use App\Http\Controllers\Api\V1\RegisterController;
 use App\Http\Controllers\Api\V1\SepayWebhookController;
@@ -67,6 +68,14 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('/me/library', [ReaderEntitlementController::class, 'library'])->name('me.library');
     Route::get('/me/membership', [ReaderEntitlementController::class, 'membership'])->name('me.membership');
     Route::get('/genres/{genre}/books', [GenreController::class, 'books'])->name('genres.books.index');
+
+    foreach (['avatar', 'cover'] as $kind) {
+        // POST, not PUT: PHP does not parse multipart bodies on PUT.
+        Route::post("/me/{$kind}", [ProfileImageController::class, 'update'])
+            ->defaults('kind', $kind)->middleware('throttle:10,1,profile-images')->name("me.{$kind}.update");
+        Route::delete("/me/{$kind}", [ProfileImageController::class, 'destroy'])
+            ->defaults('kind', $kind)->middleware('throttle:30,1')->name("me.{$kind}.destroy");
+    }
 
     Route::get('/community/me/posts', [CommunityPostController::class, 'myPosts'])->name('community.me.posts');
     Route::get('/community/me/drafts', [CommunityPostController::class, 'drafts'])->name('community.me.drafts');
@@ -136,3 +145,8 @@ Route::get('/media/{file}/download', MediaDownloadController::class)
 Route::get('/audio-tracks/{track}/stream', AudioTrackStreamController::class)
     ->middleware('signed')
     ->name('audio-tracks.stream');
+
+foreach (['avatar', 'cover'] as $kind) {
+    Route::get("/users/{user}/{$kind}", [ProfileImageController::class, 'show'])
+        ->defaults('kind', $kind)->middleware('signed:relative')->name("users.{$kind}.show");
+}

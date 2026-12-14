@@ -39,6 +39,8 @@ class RegisterTest extends TestCase
                         'email' => 'reader@example.com',
                         'role' => 'reader',
                         'membership' => 'standard',
+                        'avatar_url' => null,
+                        'cover_url' => null,
                     ],
                 ],
             ]);

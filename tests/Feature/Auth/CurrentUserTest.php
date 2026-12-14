@@ -30,6 +30,8 @@ class CurrentUserTest extends TestCase
                     'email' => $user->email,
                     'role' => $user->role->value,
                     'membership' => 'vip',
+                    'avatar_url' => null,
+                    'cover_url' => null,
                 ],
             ]);
     }

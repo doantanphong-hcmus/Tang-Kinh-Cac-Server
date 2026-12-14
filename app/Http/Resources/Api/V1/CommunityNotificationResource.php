@@ -27,7 +27,7 @@ final class CommunityNotificationResource extends JsonResource
                 'id' => $this->actor->id,
                 'username' => $this->actor->username,
                 'full_name' => $this->actor->full_name,
-                'avatar_url' => null,
+                'avatar_url' => $this->actor->profileImageUrl('avatar'),
             ],
             'post_id' => $isAvailable ? $this->post_id : null,
             'comment_id' => $isAvailable ? $this->comment_id : null,

@@ -14,12 +14,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\URL;
 use Laravel\Sanctum\HasApiTokens;
 
 /**
  * @property Carbon $birth_date
  * @property UserRole $role
  * @property Carbon|null $vip_expires_at
+ * @property string|null $avatar_path
+ * @property string|null $cover_path
  */
 #[Fillable([
     'full_name',
@@ -39,6 +42,22 @@ class User extends Authenticatable
     public function hasActiveVip(): bool
     {
         return $this->vip_expires_at?->isFuture() === true;
+    }
+
+    /**
+     * @param  'avatar'|'cover'  $kind
+     */
+    public function profileImageUrl(string $kind): ?string
+    {
+        $path = $this->{"{$kind}_path"};
+
+        if ($path === null) {
+            return null;
+        }
+
+        // Signed path-only and without expiry, so the link survives host changes and needs no bearer token;
+        // v changes per upload so caches never show a replaced image.
+        return url(URL::signedRoute("users.{$kind}.show", ['user' => $this->id, 'v' => substr(md5($path), 0, 8)], absolute: false));
     }
 
     public function ownsBook(Book $book): bool
