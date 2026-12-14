@@ -81,7 +81,7 @@ The same post shape appears in feed and detail responses so Android can render e
 
 `book` is `null` when no book is attached. `images` and `topics` are empty arrays when absent. The order of `images` **must match** the submitted `image_ids` order, including after an edit. Drafts and private posts use the same shape for their author. `is_following` belongs to the profile response rather than the post. Image `url` requires the bearer token and must not contain a storage path. Android's image loader must send the bearer token to the trusted API host and use an image-compatible `Accept` header; the server returns the image's actual MIME type.
 
-Every author/actor summary (post, comment, notification, profile) includes nullable `avatar_url`. Android displays its default avatar when `null`. No avatar-upload API is in this release; if a URL is supplied later it must be a public HTTPS URL and must not require a bearer token.
+Every author/actor summary (post, comment, notification, profile) includes nullable `avatar_url`. Android displays its default avatar when `null`. Users upload avatars through `POST /me/avatar`; the returned `avatar_url` is a non-expiring signed URL that needs no bearer token and changes on every upload. Profiles also include a nullable `cover_url`, uploaded through `POST /me/cover`.
 
 ### Profile and topic
 
@@ -94,6 +94,7 @@ Every author/actor summary (post, comment, notification, profile) includes nulla
     "username": "reader.one",
     "full_name": "Nguyen Van An",
     "avatar_url": null,
+    "cover_url": null,
     "follower_count": 12,
     "following_count": 4,
     "is_following": false
