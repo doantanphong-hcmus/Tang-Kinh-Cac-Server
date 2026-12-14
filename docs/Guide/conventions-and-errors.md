@@ -101,7 +101,7 @@ Branch on `error.code`, not on the English message.
 | `CONTENT_ACCESS_DENIED` | Do not retry until the user's access state or service offering changes |
 | `EPUB_NOT_FOUND` | Hide or disable EPUB download for the book |
 | `AUDIOBOOK_NOT_FOUND` | Hide or disable audiobook playback for the book |
-| `INVALID_MEDIA_SIGNATURE` | Request a fresh descriptor or track list, then retry with the new URL |
+| `INVALID_MEDIA_SIGNATURE` | Request a fresh descriptor, track list, or user data, then retry with the new URL |
 | `RANGE_NOT_SATISFIABLE` | Correct the requested range; treat start-at-file-size as end of input |
 | `TOO_MANY_REQUESTS` | Stop immediate retries and honor `Retry-After` when present |
 | `INTERNAL_SERVER_ERROR` | Retry only with backoff and retain `request_id` for support |

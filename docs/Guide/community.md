@@ -48,7 +48,7 @@ Lists are ordered newest first by publish time, with ties broken by descending I
 }
 ```
 
-`avatar_url` is always nullable; show a default avatar when it is `null`. `book` is `null` when the post does not reference a book.
+`avatar_url` is nullable; show a default avatar when it is `null`. It is a public signed URL, so load it without the bearer token. Profiles also include `cover_url`. Users upload both through `/me/avatar` and `/me/cover`; see [Avatar and profile cover](profile-images.md). `book` is `null` when the post does not reference a book.
 
 ## Feeds and discovery
 
@@ -210,6 +210,7 @@ Only published public posts can be reposted; other posts return `422 VALIDATION_
     "username": "reader.one",
     "full_name": "Nguyen Van An",
     "avatar_url": null,
+    "cover_url": null,
     "follower_count": 12,
     "following_count": 3,
     "is_following": true

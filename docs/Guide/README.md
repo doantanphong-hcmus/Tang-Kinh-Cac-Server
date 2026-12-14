@@ -5,6 +5,7 @@ This guide explains the services exposed by the Tang Kinh Cac API and how a clie
 The API currently provides:
 
 - Reader account registration and token-based authentication.
+- Avatar and profile cover upload, with stable public image links.
 - Book discovery, search, filtering, sorting, and pagination.
 - Author, genre, and detailed book metadata.
 - Authorized EPUB discovery and download.
@@ -17,12 +18,13 @@ The API currently provides:
 
 1. [Getting started](getting-started.md)
 2. [Authentication](authentication.md)
-3. [Book catalog](catalog.md)
-4. [EPUB delivery](epub.md)
-5. [Audiobook delivery](audiobooks.md)
-6. [Community](community.md)
-7. [Payments](payments.md)
-8. [API conventions and errors](conventions-and-errors.md)
+3. [Avatar and profile cover](profile-images.md)
+4. [Book catalog](catalog.md)
+5. [EPUB delivery](epub.md)
+6. [Audiobook delivery](audiobooks.md)
+7. [Community](community.md)
+8. [Payments](payments.md)
+9. [API conventions and errors](conventions-and-errors.md)
 
 The machine-readable contract is also available as [OpenAPI 3.0](../../openapi/openapi.yaml).
 
@@ -47,6 +49,8 @@ The machine-readable contract is also available as [OpenAPI 3.0](../../openapi/o
 | Various | `/payments/...` | Bearer token | Quotes, orders, status polling, and cancellation; see [Payments](payments.md) |
 | `GET` | `/me/library` | Bearer token | List books the reader owns |
 | `GET` | `/me/membership` | Bearer token | Get VIP status and history |
+| `POST`, `DELETE` | `/me/avatar`, `/me/cover` | Bearer token | Upload, replace, or remove the avatar and profile cover; see [Avatar and profile cover](profile-images.md) |
+| `GET` | `/users/{user}/avatar`, `/users/{user}/cover` | Signed URL | Load an avatar or profile cover |
 | Various | `/community/...` | Bearer token | Community posts, comments, reactions, follows, search, and notifications; see [Community](community.md) |
 
 ## API base URL

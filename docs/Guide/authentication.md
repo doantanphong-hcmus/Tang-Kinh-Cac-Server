@@ -51,7 +51,9 @@ Successful response: `201 Created`
       "phone_number": "+84901234567",
       "email": "reader@example.com",
       "role": "reader",
-      "membership": "standard"
+      "membership": "standard",
+      "avatar_url": null,
+      "cover_url": null
     }
   }
 }
@@ -109,7 +111,9 @@ Successful response: `200 OK`
       "phone_number": "+84901234567",
       "email": "reader@example.com",
       "role": "reader",
-      "membership": "standard"
+      "membership": "standard",
+      "avatar_url": null,
+      "cover_url": null
     }
   }
 }
@@ -144,6 +148,10 @@ Authorization: Bearer <access-token>
 The response contains the same user shape shown in the login response.
 
 `membership` is `standard` or `vip`. Check this field to decide whether to offer a VIP content action. The server checks membership again when a client requests an EPUB or audiobook; the client-side check does not grant access. New accounts start as `standard`, and registration cannot assign VIP membership.
+
+## Avatar and profile cover
+
+`avatar_url` and `cover_url` are `null` until the user uploads an image; show a default image when they are `null`. They are public signed URLs: load them without the bearer token. See [Avatar and profile cover](profile-images.md) for uploading, removing, and loading images.
 
 ## Log out
 
