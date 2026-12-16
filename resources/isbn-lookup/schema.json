@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "IsbnLookupResult",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "status", "input_isbn", "language", "book", "introduction", "reviews", "praise", "criticism",
+    "edition_notes", "review_coverage", "limitations", "sources", "grounding"
+  ],
+  "properties": {
+    "status": { "type": "string", "enum": ["found", "not_found"] },
+    "input_isbn": { "type": "string", "pattern": "^([0-9]{9}[0-9X]|97[89][0-9]{10})$" },
+    "language": { "type": "string", "enum": ["vi"] },
+    "book": { "anyOf": [{ "$ref": "#/$defs/book" }, { "type": "null" }] },
+    "introduction": { "anyOf": [{ "$ref": "#/$defs/statement" }, { "type": "null" }] },
+    "reviews": { "type": "array", "maxItems": 4, "items": { "$ref": "#/$defs/review" } },
+    "praise": { "type": "array", "maxItems": 3, "items": { "$ref": "#/$defs/statement" } },
+    "criticism": { "type": "array", "maxItems": 3, "items": { "$ref": "#/$defs/statement" } },
+    "edition_notes": { "type": "array", "maxItems": 3, "items": { "$ref": "#/$defs/statement" } },
+    "review_coverage": {
+      "type": "string",
+      "enum": ["available", "limited", "none", "not_applicable"]
+    },
+    "limitations": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "sources": { "type": "array", "items": { "$ref": "#/$defs/source" } },
+    "grounding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["search_suggestions_html"],
+      "properties": {
+        "search_suggestions_html": { "type": ["string", "null"] }
+      }
+    }
+  },
+  "$defs": {
+    "source_ids": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "book": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "authors", "publisher", "publication_year", "edition", "source_ids"],
+      "properties": {
+        "title": { "type": "string", "minLength": 1 },
+        "authors": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "publisher": { "type": ["string", "null"] },
+        "publication_year": { "type": ["integer", "null"] },
+        "edition": { "type": ["string", "null"] },
+        "source_ids": { "$ref": "#/$defs/source_ids" }
+      }
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "content_type", "scope", "source_id", "original_language"],
+      "properties": {
+        "text": { "type": "string", "minLength": 1 },
+        "content_type": {
+          "type": "string",
+          "enum": ["verbatim", "abridged", "translated", "translated_abridged"]
+        },
+        "scope": { "type": "string", "enum": ["work", "edition"] },
+        "source_id": { "type": "string", "minLength": 1 },
+        "original_language": { "type": "string", "minLength": 1 }
+      }
+    },
+    "statement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "basis", "scope", "source_ids", "original_language", "translated"],
+      "properties": {
+        "text": { "type": "string", "minLength": 1 },
+        "basis": { "type": "string", "enum": ["source_summary", "ai_inference"] },
+        "scope": { "type": "string", "enum": ["work", "edition"] },
+        "source_ids": { "$ref": "#/$defs/source_ids" },
+        "original_language": { "type": ["string", "null"] },
+        "translated": { "type": "boolean" }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "site_name", "kind", "title", "url", "author", "language"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "site_name": { "type": "string", "minLength": 1 },
+        "kind": {
+          "type": "string",
+          "enum": ["editorial_review", "reader_review", "publisher_description", "book_metadata"]
+        },
+        "title": { "type": "string", "minLength": 1 },
+        "url": { "type": "string", "format": "uri", "pattern": "^https://" },
+        "author": { "type": ["string", "null"] },
+        "language": { "type": ["string", "null"] }
+      }
+    }
+  }
+}
