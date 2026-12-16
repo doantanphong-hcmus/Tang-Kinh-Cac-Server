@@ -12,6 +12,7 @@ The API currently provides:
 - Audiobook discovery, ordered track listings, and seekable audio streaming.
 - Book and VIP purchases by bank transfer (VietQR), with a library of owned books and VIP history.
 - A reader community: posts with images, threaded comments, reactions, follows, search, topics, and in-app notifications.
+- ISBN lookup: a cited Vietnamese profile of any book (metadata, introduction, reviews, praise, criticism) from public web sources.
 - Stable JSON response envelopes and machine-readable errors.
 
 ## Guide contents
@@ -24,7 +25,8 @@ The API currently provides:
 6. [Audiobook delivery](audiobooks.md)
 7. [Community](community.md)
 8. [Payments](payments.md)
-9. [API conventions and errors](conventions-and-errors.md)
+9. [ISBN lookup](isbn-lookup.md)
+10. [API conventions and errors](conventions-and-errors.md)
 
 The machine-readable contract is also available as [OpenAPI 3.0](../../openapi/openapi.yaml).
 
@@ -41,6 +43,7 @@ The machine-readable contract is also available as [OpenAPI 3.0](../../openapi/o
 | `GET` | `/books/{book}` | Bearer token | Get book details |
 | `GET` | `/genres` | Bearer token | List active genres |
 | `GET` | `/genres/{genre}/books` | Bearer token | List published books in a genre |
+| `POST` | `/books/isbn-lookup` | Bearer token | Look up any book by ISBN; see [ISBN lookup](isbn-lookup.md) |
 | `GET` | `/books/{book}/epub` | Bearer token | Get an EPUB descriptor and signed URL |
 | `GET` | `/books/{book}/audiobook` | Bearer token | Get an audiobook summary |
 | `GET` | `/books/{book}/audio-tracks` | Bearer token | Get ordered tracks and signed URLs |

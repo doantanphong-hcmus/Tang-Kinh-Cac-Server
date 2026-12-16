@@ -82,7 +82,9 @@ Branch on `error.code`, not on the English message.
 | `422` | Request fields or query parameters failed validation |
 | `429` | Rate limit exceeded |
 | `500` | Unexpected service failure |
+| `502` | An upstream provider returned an unusable answer |
 | `503` | Service temporarily unavailable |
+| `504` | An upstream provider took too long |
 
 ## Error codes clients should handle
 
@@ -103,6 +105,10 @@ Branch on `error.code`, not on the English message.
 | `AUDIOBOOK_NOT_FOUND` | Hide or disable audiobook playback for the book |
 | `INVALID_MEDIA_SIGNATURE` | Request a fresh descriptor, track list, or user data, then retry with the new URL |
 | `RANGE_NOT_SATISFIABLE` | Correct the requested range; treat start-at-file-size as end of input |
+| `ISBN_INVALID` | Ask the reader to rescan or correct the ISBN; see [ISBN lookup](isbn-lookup.md) |
+| `ISBN_LOOKUP_INVALID_RESPONSE` | Show "try again later"; offer a manual retry, never an automatic one |
+| `ISBN_LOOKUP_UNAVAILABLE` | Show "try again later"; offer a manual retry, never an automatic one |
+| `ISBN_LOOKUP_TIMEOUT` | Show "try again later"; offer a manual retry, never an automatic one |
 | `TOO_MANY_REQUESTS` | Stop immediate retries and honor `Retry-After` when present |
 | `INTERNAL_SERVER_ERROR` | Retry only with backoff and retain `request_id` for support |
 | `SERVICE_UNAVAILABLE` | Retry later with exponential backoff |
@@ -128,6 +134,7 @@ Do not automatically retry:
 - Access-denied responses.
 - Missing resources.
 - A media request using the same expired or invalid signed URL.
+- An ISBN lookup, even after `503`: each attempt is slow and counts toward the reader's 5-per-minute limit.
 
 ## Security rules for client applications
 
