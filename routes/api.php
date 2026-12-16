@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\V1\CommunityTopicController;
 use App\Http\Controllers\Api\V1\CurrentUserController;
 use App\Http\Controllers\Api\V1\EpubDescriptorController;
 use App\Http\Controllers\Api\V1\GenreController;
+use App\Http\Controllers\Api\V1\IsbnLookupController;
 use App\Http\Controllers\Api\V1\LoginController;
 use App\Http\Controllers\Api\V1\LogoutController;
 use App\Http\Controllers\Api\V1\MediaDownloadController;
@@ -48,6 +49,8 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('/auth/me', CurrentUserController::class)->name('auth.me');
     Route::post('/auth/logout', LogoutController::class)->name('auth.logout');
     Route::get('/books', [BookController::class, 'index'])->name('books.index');
+    // Rate-limited inside the controller: only valid ISBNs count toward the 5 per minute.
+    Route::post('/books/isbn-lookup', IsbnLookupController::class)->name('books.isbn-lookup');
     Route::get('/books/{book}/audiobook', AudiobookDescriptorController::class)
         ->name('books.audiobook.show');
     Route::get('/books/{book}/audio-tracks', AudioTrackController::class)

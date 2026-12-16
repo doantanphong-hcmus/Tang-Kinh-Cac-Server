@@ -960,6 +960,53 @@ paths:
                       code: EPUB_NOT_FOUND
                       message: No EPUB is available for this book.
                       request_id: 01JD0EXAMPLE00000000000000
+  /books/isbn-lookup:
+    post:
+      tags: [Catalog]
+      summary: Look up a book by ISBN with Gemini (in progress; the result schema arrives with ISBN07)
+      operationId: lookupBookByIsbn
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [isbn]
+              properties:
+                isbn: { type: string, description: ISBN-10 or ISBN-13 (978/979). Spaces and hyphens are allowed., example: 978-0-306-40615-7 }
+      responses:
+        '401': *communityUnauthenticated
+        '422':
+          description: Missing or invalid ISBN (wrong length, characters, check digit, or not a 978/979 book number). Gemini is not called.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example:
+                error: { code: ISBN_INVALID, message: The ISBN is not a valid ISBN-10 or ISBN-13., request_id: 01JD0EXAMPLE00000000000000 }
+        '429':
+          description: More than 5 accepted lookups in a minute. Invalid ISBNs do not count. Wait for Retry-After seconds.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+            Retry-After: { description: Seconds until the next lookup is allowed., schema: { type: integer } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example:
+                error: { code: TOO_MANY_REQUESTS, message: Too many requests were made., request_id: 01JD0EXAMPLE00000000000000 }
+        '503':
+          description: Book lookup is unavailable.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example:
+                error: { code: ISBN_LOOKUP_UNAVAILABLE, message: Book lookup is temporarily unavailable., request_id: 01JD0EXAMPLE00000000000000 }
   /books/{book}/audiobook:
     get:
       tags:

@@ -1,0 +1,33 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Exceptions\IsbnLookupFailed;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\IsbnLookupRequest;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\RateLimiter;
+
+final class IsbnLookupController extends Controller
+{
+    /**
+     * The limit sits here, after validation, because the spec counts only accepted lookups.
+     */
+    public function __invoke(IsbnLookupRequest $request): JsonResponse
+    {
+        $limiterKey = 'isbn-lookup:'.$request->user()->getKey();
+
+        // shortcut: fixed 60 s window from the first hit, not a rolling one; switch to timestamps in cache if the client insists.
+        if (RateLimiter::tooManyAttempts($limiterKey, 5)) {
+            throw new ThrottleRequestsException(headers: ['Retry-After' => RateLimiter::availableIn($limiterKey)]);
+        }
+
+        RateLimiter::hit($limiterKey, 60);
+
+        // ISBN05 replaces this with the Gemini lookup.
+        throw IsbnLookupFailed::unavailable('not_implemented');
+    }
+}
