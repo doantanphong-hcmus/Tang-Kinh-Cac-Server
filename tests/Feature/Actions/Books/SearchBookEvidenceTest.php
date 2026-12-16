@@ -52,14 +52,28 @@ final class SearchBookEvidenceTest extends TestCase
         Http::assertSent(fn (Request $request): bool => $request['query'] === 'Điều kỳ diệu của tiệm tạp hóa Namiya review đánh giá');
     }
 
-    public function test_skips_the_review_search_when_no_hit_shows_the_isbn(): void
+    public function test_tries_an_advanced_search_then_skips_the_review_search_when_no_hit_shows_the_isbn(): void
     {
         Http::fake(['api.tavily.com/*' => Http::response(['results' => [
             ['url' => 'https://tr.wikipedia.org/wiki/Kitap_kaynakları', 'title' => 'Kitap kaynakları - Vikipedi', 'content' => 'ISBN 978-0-674-36445-5'],
         ]])]);
 
         $this->assertSame([], (new SearchBookEvidence)->handle(self::ISBN));
-        Http::assertSentCount(1);
+        Http::assertSentCount(2);
+        Http::assertSent(fn (Request $request): bool => $request['query'] === '"'.self::ISBN.'"' && $request['search_depth'] === 'advanced');
+    }
+
+    public function test_a_basic_search_miss_is_found_by_the_advanced_search(): void
+    {
+        $libraryHit = ['url' => 'https://library.fpt.edu.vn/namiya', 'title' => 'Namiya', 'content' => 'ISBN '.self::ISBN];
+        Http::fake(fn (Request $request) => Http::response(['results' => match (true) {
+            $request['search_depth'] === 'advanced' => [$libraryHit],
+            str_starts_with($request['query'], '"') => [['url' => 'https://other-shop.example.com/', 'title' => 'Libro', 'content' => 'ISBN 9780306406157']],
+            default => [],
+        }]));
+
+        $this->assertSame([$libraryHit], (new SearchBookEvidence)->handle(self::ISBN));
+        Http::assertSentCount(3);
     }
 
     public function test_a_timeout_is_a_lookup_timeout(): void

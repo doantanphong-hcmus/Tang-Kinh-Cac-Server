@@ -32,6 +32,7 @@ A lookup runs two web searches and one AI call, so it is slow:
 
 - Typical time: 20–45 seconds.
 - An ISBN with no public page at all (for example a misread scan) comes back as `not_found` in about a second.
+- A book that one of the last 10 found lookups returned comes back at once, with the same answer as before.
 - The server gives up after 55 seconds and answers `504`.
 - Set the client's HTTP timeout to **65 seconds** for this call only, so the server's answer always arrives first.
 
@@ -336,7 +337,7 @@ The server searches the web with Tavily, not Google Search, because Google Searc
 
 ## Privacy
 
-The server does not store or log the ISBNs readers look up, and it keeps no scan history. If the app keeps a history, it is stored on the device only.
+The server keeps the profiles of the last 10 books it found, for up to 30 days, keyed by ISBN only, so a repeat scan answers at once. It stores no reader, no time and no `not_found` ISBNs, logs nothing, and keeps no scan history. If the app keeps a history, it is stored on the device only.
 
 ## Demo limitations
 

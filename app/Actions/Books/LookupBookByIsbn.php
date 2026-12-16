@@ -5,13 +5,17 @@ declare(strict_types=1);
 namespace App\Actions\Books;
 
 use App\Exceptions\IsbnLookupFailed;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Sleep;
 use JsonException;
 
 /**
- * Looks a book up by ISBN: Tavily search evidence, then one Gemini call with structured output, then validation.
- * Nothing is retried and nothing is logged; every failure is an IsbnLookupFailed, never a fake not_found.
+ * Looks a book up by ISBN: Tavily search evidence, then a Gemini call with structured output, then validation.
+ * The last 10 found books are kept (least recently used dropped first), so a repeat scan answers at once and the same way.
+ * Only a Gemini overload (503) is retried and nothing is logged; every failure is an IsbnLookupFailed, never a fake not_found.
  */
 final class LookupBookByIsbn
 {
@@ -20,6 +24,14 @@ final class LookupBookByIsbn
     private const int GEMINI_TIMEOUT_SECONDS = 45;
 
     private const int DEADLINE_SECONDS = 55;
+
+    private const int GEMINI_ATTEMPTS = 3;
+
+    private const int OVERLOAD_PAUSE_MILLISECONDS = 1000;
+
+    private const string RECENT_RESULTS_KEY = 'isbn-lookup:recent-results';
+
+    private const int RECENT_RESULTS_LIMIT = 10;
 
     public function __construct(
         private readonly SearchBookEvidence $searchBookEvidence,
@@ -32,6 +44,46 @@ final class LookupBookByIsbn
      * @throws IsbnLookupFailed
      */
     public function handle(string $normalizedIsbn): array
+    {
+        /** @var array<string, mixed> $result */
+        $result = Cache::get(self::RECENT_RESULTS_KEY, [])[$normalizedIsbn] ?? $this->lookUp($normalizedIsbn);
+
+        // Only found books are kept: a not_found may be a one-off search miss that must not stick.
+        if ($result['status'] === 'found') {
+            $this->remember($normalizedIsbn, $result);
+        }
+
+        return $result;
+    }
+
+    /**
+     * Moves the book to the newest end of the recent results, dropping the least recently used past the limit.
+     *
+     * @param  array<string, mixed>  $result
+     */
+    private function remember(string $normalizedIsbn, array $result): void
+    {
+        try {
+            // The lock makes read-change-write one step, so two lookups finishing together cannot drop each other's book.
+            Cache::lock(self::RECENT_RESULTS_KEY.':lock', 10)->block(5, function () use ($normalizedIsbn, $result): void {
+                /** @var array<string, array<string, mixed>> $recentResults Oldest first. */
+                $recentResults = Cache::get(self::RECENT_RESULTS_KEY, []);
+                unset($recentResults[$normalizedIsbn]);
+                $recentResults[$normalizedIsbn] = $result;
+
+                Cache::put(self::RECENT_RESULTS_KEY, array_slice($recentResults, -self::RECENT_RESULTS_LIMIT, preserve_keys: true), now()->addDays(30));
+            });
+        } catch (LockTimeoutException) {
+            // A missed cache write only costs the next scan a full lookup; the reader still gets this answer.
+        }
+    }
+
+    /**
+     * @return array<string, mixed>
+     *
+     * @throws IsbnLookupFailed
+     */
+    private function lookUp(string $normalizedIsbn): array
     {
         $deadline = microtime(true) + self::DEADLINE_SECONDS;
         $evidence = $this->searchBookEvidence->handle($normalizedIsbn);
@@ -94,25 +146,34 @@ final class LookupBookByIsbn
             throw IsbnLookupFailed::unavailable('missing_key');
         }
 
-        $timeout = min(self::GEMINI_TIMEOUT_SECONDS, $deadline - microtime(true));
+        $attempt = 0;
 
-        // Guzzle reads a zero timeout as "no timeout", so a spent deadline must stop here.
-        if ($timeout <= 0) {
-            throw IsbnLookupFailed::timeout();
-        }
+        // An overloaded Gemini answers 503 within seconds, so a retry still fits the deadline; each try gets only the time left.
+        do {
+            if ($attempt > 0) {
+                Sleep::for(self::OVERLOAD_PAUSE_MILLISECONDS)->milliseconds();
+            }
 
-        try {
-            $response = Http::withHeaders(['x-goog-api-key' => $key])
-                ->timeout($timeout)
-                ->post(self::GEMINI_BASE_URL.config('services.gemini.model').':generateContent', [
-                    'contents' => [['role' => 'user', 'parts' => [['text' => $prompt]]]],
-                    'generationConfig' => ['responseMimeType' => 'application/json', 'responseJsonSchema' => $this->schema()],
-                ]);
-        } catch (ConnectionException $exception) {
-            throw str_contains($exception->getMessage(), 'cURL error 28')
-                ? IsbnLookupFailed::timeout()
-                : IsbnLookupFailed::unavailable('connection');
-        }
+            $timeout = min(self::GEMINI_TIMEOUT_SECONDS, $deadline - microtime(true));
+
+            // Guzzle reads a zero timeout as "no timeout", so a spent deadline must stop here.
+            if ($timeout <= 0) {
+                throw IsbnLookupFailed::timeout();
+            }
+
+            try {
+                $response = Http::withHeaders(['x-goog-api-key' => $key])
+                    ->timeout($timeout)
+                    ->post(self::GEMINI_BASE_URL.config('services.gemini.model').':generateContent', [
+                        'contents' => [['role' => 'user', 'parts' => [['text' => $prompt]]]],
+                        'generationConfig' => ['responseMimeType' => 'application/json', 'responseJsonSchema' => $this->schema()],
+                    ]);
+            } catch (ConnectionException $exception) {
+                throw str_contains($exception->getMessage(), 'cURL error 28')
+                    ? IsbnLookupFailed::timeout()
+                    : IsbnLookupFailed::unavailable('connection');
+            }
+        } while ($response->status() === 503 && ++$attempt < self::GEMINI_ATTEMPTS);
 
         if ($response->failed()) {
             throw IsbnLookupFailed::unavailable($response->status() === 429 ? 'quota' : 'provider_http');

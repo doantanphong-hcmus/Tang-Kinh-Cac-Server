@@ -8,7 +8,9 @@ use App\Actions\Books\LookupBookByIsbn;
 use App\Exceptions\IsbnLookupFailed;
 use Closure;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Sleep;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -50,6 +52,49 @@ final class LookupBookByIsbnTest extends TestCase
                 && str_contains($prompt, '"url":"'.self::EVIDENCE_URL.'"')
                 && ! str_contains($prompt, '{evidence_json}');
         });
+    }
+
+    public function test_a_recently_found_book_is_answered_from_memory_and_becomes_the_most_recent(): void
+    {
+        $cached = self::found() + ['grounding' => ['search_suggestions_html' => null]];
+        Cache::put('isbn-lookup:recent-results', [self::ISBN => $cached] + self::otherFoundBooks(9));
+        $this->fakeProviders(self::answer(self::found()));
+
+        $this->assertSame($cached, $this->app->make(LookupBookByIsbn::class)->handle(self::ISBN));
+
+        Http::assertNothingSent();
+        $this->assertSame((string) self::ISBN, (string) array_key_last(Cache::get('isbn-lookup:recent-results')));
+    }
+
+    public function test_a_new_found_book_drops_the_least_recently_used_of_ten(): void
+    {
+        Cache::put('isbn-lookup:recent-results', self::otherFoundBooks(10));
+        $this->fakeProviders(self::answer(self::found()));
+
+        $this->app->make(LookupBookByIsbn::class)->handle(self::ISBN);
+
+        $recent = Cache::get('isbn-lookup:recent-results');
+        $this->assertCount(10, $recent);
+        $this->assertArrayNotHasKey('isbn-0', $recent);
+        $this->assertSame((string) self::ISBN, (string) array_key_last($recent));
+    }
+
+    public function test_a_book_is_still_returned_when_another_lookup_holds_the_cache_lock_too_long(): void
+    {
+        Sleep::fake(syncWithCarbon: true);
+        Cache::lock('isbn-lookup:recent-results:lock', 60)->get();
+        $this->fakeProviders(self::answer(self::found()));
+
+        $this->assertSame('found', $this->app->make(LookupBookByIsbn::class)->handle(self::ISBN)['status']);
+        $this->assertNull(Cache::get('isbn-lookup:recent-results'));
+    }
+
+    public function test_a_not_found_is_never_kept(): void
+    {
+        Http::fake(['api.tavily.com/*' => Http::response(['results' => []])]);
+
+        $this->assertSame('not_found', $this->app->make(LookupBookByIsbn::class)->handle(self::ISBN)['status']);
+        $this->assertNull(Cache::get('isbn-lookup:recent-results'));
     }
 
     public function test_a_citation_that_is_not_in_the_search_evidence_is_rejected(): void
@@ -97,6 +142,29 @@ final class LookupBookByIsbnTest extends TestCase
         }
     }
 
+    public function test_an_overloaded_gemini_is_asked_again_and_its_answer_is_used(): void
+    {
+        Sleep::fake();
+        $this->fakeProviders(Http::sequence()->pushStatus(503)->pushStatus(503)->pushResponse(self::answer(self::found())));
+
+        $result = $this->app->make(LookupBookByIsbn::class)->handle(self::ISBN);
+
+        $this->assertSame('found', $result['status']);
+        Sleep::assertSleptTimes(2);
+    }
+
+    public function test_gemini_overloaded_on_every_try_is_unavailable_after_three_calls(): void
+    {
+        Sleep::fake();
+        $this->fakeProviders(Http::response([], 503));
+
+        $failure = $this->failure();
+
+        $this->assertSame(503, $failure->status);
+        $this->assertSame('provider_http', $failure->reason);
+        Http::assertSentCount(5);
+    }
+
     public function test_a_missing_gemini_key_is_unavailable_and_gemini_is_not_called(): void
     {
         config(['services.gemini.key' => '']);
@@ -128,6 +196,20 @@ final class LookupBookByIsbnTest extends TestCase
         }
 
         $this->fail('The lookup did not fail.');
+    }
+
+    /**
+     * @return array<string, array<string, mixed>> Oldest first, keyed `isbn-0`, `isbn-1`, …
+     */
+    private static function otherFoundBooks(int $count): array
+    {
+        $books = [];
+
+        for ($index = 0; $index < $count; $index++) {
+            $books["isbn-{$index}"] = ['status' => 'found'];
+        }
+
+        return $books;
     }
 
     /**

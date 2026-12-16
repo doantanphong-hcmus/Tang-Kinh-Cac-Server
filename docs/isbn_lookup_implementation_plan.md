@@ -52,7 +52,7 @@ The Android client wants to scan or type a book's ISBN and get a short Vietnames
 **Must have**
 
 - ISBN-10/13 normalization and checksum (`978`/`979` only). Return `422 ISBN_INVALID` before any provider call.
-- Two Tavily searches (§5.2), then one Gemini `generateContent` call with the JSON schema (without `grounding`), no tools, the fixed Vietnamese prompt plus the evidence, no retries, 55 s total deadline.
+- Two Tavily searches (§5.2), then one Gemini `generateContent` call with the JSON schema (without `grounding`), no tools, the fixed Vietnamese prompt plus the evidence, 55 s total deadline. Only a Gemini overload (`503`) is retried, up to 3 calls, 1 s apart, each within the time left; no other failure is retried.
 - Shape validation, plus every semantic rule in spec v4. Any violation means 502 for the whole result: no filtering and no repair.
 - Errors: `ISBN_LOOKUP_INVALID_RESPONSE` 502, `ISBN_LOOKUP_UNAVAILABLE` 503, `ISBN_LOOKUP_TIMEOUT` 504, and 429 with `Retry-After`.
 - `grounding.search_suggestions_html` is always `null`.
@@ -64,7 +64,7 @@ The Android client wants to scan or type a book's ISBN and get a short Vietnames
 
 **Won't have (this release)**
 
-- DB tables, cache, scan history, queues or jobs.
+- DB tables, scan history, queues or jobs. (Revised 2026-12-16: the last 10 found books are cached, least recently used dropped first, so a repeat scan gives the same answer at once.)
 - Client-supplied prompt, model, query or sources.
 - Reading full web pages (only Tavily's snippets are used), Vertex AI, Google Search grounding, automatic retry or repair of a bad answer, or linking the result to our own catalog.
 
@@ -72,7 +72,7 @@ The Android client wants to scan or type a book's ISBN and get a short Vietnames
 
 | ID | Decision | Outcome | Owner | Needed by |
 | --- | --- | --- | --- | --- |
-| D1 | Gemini model | **Decided 2026-12-16:** `gemini-3.8-flash` (Stable), used on the free tier with structured output and no tools. Pinned through `GEMINI_MODEL` (default in `config/services.php`), so switching model needs no code change | Project owner | Day 1 |
+| D1 | Gemini model | **Decided 2026-12-16, revised the same day:** `gemini-3.5-flash-lite`. `gemini-3.8-flash` was overloaded in live checks (503s and waits over 45 s, even for a one-line prompt), while flash-lite answered a full lookup in 18–26 s. Used on the free tier with structured output and no tools. Pinned through `GEMINI_MODEL` (default in `config/services.php`), so switching model needs no code change | Project owner | Day 1 |
 | D2 | How the 5/min limit counts | **Decided 2026-12-16, built in ISBN02:** only accepted lookups (valid ISBN), as spec §5 says. Laravel's `RateLimiter` with key `isbn-lookup:{user id}`, hit in the controller after validation and before any provider call. Its window is fixed, not truly rolling: at a window edge a user can get up to 9 lookups within a few seconds | Project owner | Day 1 |
 | D3 | Cost ceiling | **Decided 2026-12-16:** no billing account. Tavily free plan: 1,000 credits per month, no card; each lookup uses 2 basic searches (2 credits), so about 500 lookups per month. Gemini free tier: tokens are free; the daily request cap is not published for this model, and a cap hit returns 429 (mapped to 503) | Project owner | Day 0 |
 | D4 | Spec deviation: search provider | **Accepted 2026-12-16 by the project owner:** Tavily search replaces Gemini's Google Search grounding, because the free tier has no grounding. Effects: citations are checked against Tavily URLs; `search_suggestions_html` is always `null`; Gemini sees only Tavily's short snippets, not whole pages. The teacher/client should be told about this in the guide | Project owner | Day 2 |

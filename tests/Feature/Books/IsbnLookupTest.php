@@ -130,7 +130,7 @@ final class IsbnLookupTest extends TestCase
             ->assertOk()
             ->assertExactJson(['data' => self::notFound() + ['grounding' => ['search_suggestions_html' => null]]]);
 
-        Http::assertSentCount(1);
+        Http::assertSentCount(2);
         Http::assertNotSent(fn (Request $request): bool => str_contains($request->url(), 'generativelanguage.googleapis.com'));
     }
 

@@ -25,11 +25,12 @@ final class SearchBookEvidence
      */
     public function handle(string $normalizedIsbn): array
     {
-        // Tavily also returns generic ISBN tool pages and other books: only a hit that shows this ISBN is evidence.
-        $isbnResults = array_values(array_filter(
-            $this->search("\"{$normalizedIsbn}\""),
-            fn (array $result): bool => str_contains(str_replace(['-', ' '], '', $result['url'].$result['title'].$result['content']), $normalizedIsbn),
-        ));
+        $isbnResults = $this->pagesShowingIsbn($normalizedIsbn, 'basic');
+
+        // Basic search often misses Vietnamese editions that advanced search finds, so a miss gets one deeper try before not_found.
+        if ($isbnResults === []) {
+            $isbnResults = $this->pagesShowingIsbn($normalizedIsbn, 'advanced');
+        }
 
         if ($isbnResults === []) {
             return [];
@@ -49,11 +50,26 @@ final class SearchBookEvidence
     }
 
     /**
+     * Tavily also returns generic ISBN tool pages and other books: only a hit that shows this ISBN is evidence.
+     *
      * @return list<array{url: string, title: string, content: string}>
      *
      * @throws IsbnLookupFailed
      */
-    private function search(string $query): array
+    private function pagesShowingIsbn(string $normalizedIsbn, string $depth): array
+    {
+        return array_values(array_filter(
+            $this->search("\"{$normalizedIsbn}\"", $depth),
+            fn (array $result): bool => str_contains(str_replace(['-', ' '], '', $result['url'].$result['title'].$result['content']), $normalizedIsbn),
+        ));
+    }
+
+    /**
+     * @return list<array{url: string, title: string, content: string}>
+     *
+     * @throws IsbnLookupFailed
+     */
+    private function search(string $query, string $depth = 'basic'): array
     {
         $key = config('services.tavily.key');
 
@@ -64,7 +80,7 @@ final class SearchBookEvidence
         try {
             $response = Http::withToken($key)
                 ->timeout(self::TIMEOUT_SECONDS)
-                ->post(self::ENDPOINT, ['query' => $query, 'search_depth' => 'basic', 'max_results' => 8, 'country' => 'vietnam']);
+                ->post(self::ENDPOINT, ['query' => $query, 'search_depth' => $depth, 'max_results' => 8, 'country' => 'vietnam']);
         } catch (ConnectionException $exception) {
             throw str_contains($exception->getMessage(), 'cURL error 28')
                 ? IsbnLookupFailed::timeout()
