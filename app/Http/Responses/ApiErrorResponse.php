@@ -9,6 +9,7 @@ use App\Exceptions\BookNotFound;
 use App\Exceptions\ContentAccessDenied;
 use App\Exceptions\EpubNotFound;
 use App\Exceptions\InvalidCredentials;
+use App\Exceptions\IsbnLookupFailed;
 use App\Exceptions\PurchaseRejected;
 use App\Exceptions\RangeNotSatisfiable;
 use App\Exceptions\RegistrationConflict;
@@ -65,7 +66,7 @@ final class ApiErrorResponse
             return self::make($request, $exception->apiCode, $exception->getMessage(), 409);
         }
 
-        if ($exception instanceof PurchaseRejected) {
+        if ($exception instanceof PurchaseRejected || $exception instanceof IsbnLookupFailed) {
             return self::make($request, $exception->apiCode, $exception->getMessage(), $exception->status);
         }
 
