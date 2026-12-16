@@ -18,6 +18,9 @@ final class IsbnLookupController extends Controller
      */
     public function __invoke(IsbnLookupRequest $request, LookupBookByIsbn $lookupBookByIsbn): JsonResponse
     {
+        // php.ini's 30 s max_execution_time (wall clock on Windows) would kill a lookup before its own 55 s deadline.
+        set_time_limit(70);
+
         $limiterKey = 'isbn-lookup:'.$request->user()->getKey();
 
         // shortcut: fixed 60 s window from the first hit, not a rolling one; switch to timestamps in cache if the client insists.

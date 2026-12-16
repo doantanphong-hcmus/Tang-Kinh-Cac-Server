@@ -23,6 +23,9 @@ final class IsbnLookupTest extends TestCase
 {
     private const string EVIDENCE_URL = 'https://nhanam.vn/sach/namiya';
 
+    /** One search hit that shows the test ISBN, so the lookup goes on to Gemini. */
+    private const array EVIDENCE = [['url' => self::EVIDENCE_URL, 'title' => 'Namiya - Nhã Nam', 'content' => 'ISBN 9780306406157']];
+
     use LazilyRefreshDatabase;
 
     protected function setUp(): void
@@ -118,19 +121,17 @@ final class IsbnLookupTest extends TestCase
             ->assertExactJson(['data' => self::found($normalized) + ['grounding' => ['search_suggestions_html' => null]]]);
     }
 
-    public function test_an_isbn_the_search_cannot_find_is_a_not_found_from_gemini_with_one_search_only(): void
+    public function test_an_isbn_the_search_cannot_find_is_a_not_found_without_asking_gemini(): void
     {
         Sanctum::actingAs(User::factory()->create());
         $this->fakeProviders([], self::notFound());
 
         $this->postJson('/api/v1/books/isbn-lookup', ['isbn' => '9780306406157'])
             ->assertOk()
-            ->assertJsonPath('data.status', 'not_found')
-            ->assertJsonPath('data.grounding.search_suggestions_html', null);
+            ->assertExactJson(['data' => self::notFound() + ['grounding' => ['search_suggestions_html' => null]]]);
 
-        Http::assertSentCount(2);
-        Http::assertSent(fn (Request $request): bool => str_contains($request->url(), 'generativelanguage.googleapis.com')
-            && str_contains($request['contents'][0]['parts'][0]['text'], "\n[]\n"));
+        Http::assertSentCount(1);
+        Http::assertNotSent(fn (Request $request): bool => str_contains($request->url(), 'generativelanguage.googleapis.com'));
     }
 
     public function test_a_not_found_that_breaks_the_rules_is_an_invalid_response_not_a_result(): void
@@ -138,7 +139,7 @@ final class IsbnLookupTest extends TestCase
         Sanctum::actingAs(User::factory()->create());
         $notFound = self::notFound();
         $notFound['praise'] = [['text' => 'Hay.', 'basis' => 'ai_inference', 'scope' => 'work', 'source_ids' => ['x'], 'original_language' => 'vi', 'translated' => false]];
-        $this->fakeProviders([], $notFound);
+        $this->fakeProviders(self::EVIDENCE, $notFound);
 
         $this->postJson('/api/v1/books/isbn-lookup', ['isbn' => '9780306406157'])
             ->assertStatus(502)
@@ -153,8 +154,8 @@ final class IsbnLookupTest extends TestCase
         return [
             'search timeout' => [fn () => Http::fake(['api.tavily.com/*' => Http::failedConnection('cURL error 28: Operation timed out')]), 504, 'ISBN_LOOKUP_TIMEOUT'],
             'search quota used up' => [fn () => Http::fake(['api.tavily.com/*' => Http::response(['detail' => 'provider secret detail'], 432)]), 503, 'ISBN_LOOKUP_UNAVAILABLE'],
-            'Gemini rate limit' => [fn () => self::fakeProviders([], Http::response(['error' => ['message' => 'provider secret detail']], 429)), 503, 'ISBN_LOOKUP_UNAVAILABLE'],
-            'Gemini bad JSON' => [fn () => self::fakeProviders([], '{"status": "provider secret detail'), 502, 'ISBN_LOOKUP_INVALID_RESPONSE'],
+            'Gemini rate limit' => [fn () => self::fakeProviders(self::EVIDENCE, Http::response(['error' => ['message' => 'provider secret detail']], 429)), 503, 'ISBN_LOOKUP_UNAVAILABLE'],
+            'Gemini bad JSON' => [fn () => self::fakeProviders(self::EVIDENCE, '{"status": "provider secret detail'), 502, 'ISBN_LOOKUP_INVALID_RESPONSE'],
         ];
     }
 

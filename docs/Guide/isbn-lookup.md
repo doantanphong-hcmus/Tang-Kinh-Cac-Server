@@ -31,6 +31,7 @@ Scanners usually return the 13-digit EAN printed under the barcode. Send it unch
 A lookup runs two web searches and one AI call, so it is slow:
 
 - Typical time: 20–45 seconds.
+- An ISBN with no public page at all (for example a misread scan) comes back as `not_found` in about a second.
 - The server gives up after 55 seconds and answers `504`.
 - Set the client's HTTP timeout to **65 seconds** for this call only, so the server's answer always arrives first.
 

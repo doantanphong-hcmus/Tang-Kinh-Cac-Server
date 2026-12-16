@@ -36,6 +36,25 @@ final class LookupBookByIsbn
         $deadline = microtime(true) + self::DEADLINE_SECONDS;
         $evidence = $this->searchBookEvidence->handle($normalizedIsbn);
 
+        // No page shows this ISBN, so Gemini has nothing to cite; asking it anyway only burns quota and 45 s.
+        if ($evidence === []) {
+            return [
+                'status' => 'not_found',
+                'input_isbn' => $normalizedIsbn,
+                'language' => 'vi',
+                'book' => null,
+                'introduction' => null,
+                'reviews' => [],
+                'praise' => [],
+                'criticism' => [],
+                'edition_notes' => [],
+                'review_coverage' => 'not_applicable',
+                'limitations' => ['Chưa đủ bằng chứng công khai để xác định sách theo ISBN này.'],
+                'sources' => [],
+                'grounding' => ['search_suggestions_html' => null],
+            ];
+        }
+
         $text = $this->askGemini($this->prompt($normalizedIsbn, $evidence), $deadline);
 
         try {
