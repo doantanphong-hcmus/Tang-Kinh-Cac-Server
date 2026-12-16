@@ -113,7 +113,7 @@ final class LookupBookByIsbnTest extends TestCase
     {
         Http::fake([
             'api.tavily.com/*' => Http::response(['results' => [
-                ['url' => self::EVIDENCE_URL, 'title' => 'Namiya - Nhã Nam', 'content' => 'Giới thiệu sách'],
+                ['url' => self::EVIDENCE_URL, 'title' => 'Namiya - Nhã Nam', 'content' => 'ISBN '.self::ISBN],
             ]]),
             'generativelanguage.googleapis.com/*' => $gemini,
         ]);

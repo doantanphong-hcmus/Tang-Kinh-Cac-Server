@@ -118,13 +118,13 @@ POST /books/isbn-lookup {isbn}
 
 ### 5.2 Search evidence (`app/Actions/Books/SearchBookEvidence.php`)
 
-- `POST https://api.tavily.com/search`, header `Authorization: Bearer {TAVILY_API_KEY}`, body `{query, search_depth: "basic", max_results: 8}`, timeout 10 s per call.
-- Query 1: `ISBN {normalized isbn}`.
-- Query 2: the first result's `title`, cut before the first ` : `, ` | `, ` - ` or ` – ` (`preg_split('/\s[:|\-–]\s/u', …)[0]`), plus ` review đánh giá`. If query 1 has no results, query 2 is skipped and Gemini gets empty evidence; it should then answer `not_found`, which the validator checks.
+- `POST https://api.tavily.com/search`, header `Authorization: Bearer {TAVILY_API_KEY}`, body `{query, search_depth: "basic", max_results: 8, country: "vietnam"}`, timeout 10 s per call.
+- Query 1: `"{normalized isbn}"` (quoted). Keep only hits whose url, title or content shows the ISBN once spaces and hyphens are removed. The unquoted `ISBN {isbn}` query returned only generic ISBN tool pages for the Vietnamese ISBN 9786045364673 (live check 2026-12-16). The quoted query with `country: "vietnam"` found the FPT library and Adlibris records, and the Harry Potter ISBN still gave 8 of 8 matching hits.
+- Query 2: the first kept hit's `title`, cut before the first ` : `, ` | `, ` - `, ` – `, `;` or ` (` (`preg_split('/\s[:|\-–]\s|;|\s\(/u', …)[0]`), plus ` review đánh giá`. If query 1 keeps no hit, query 2 is skipped and Gemini gets empty evidence; it should then answer `not_found`, which the validator checks.
 - Keep only `https://` result URLs; dedupe by URL; return `[{url, title, content}]`.
 - Errors: cURL 28 → 504; connect fail, missing key, 401/403, 429, 432/433 (plan or usage limit) and 5xx → 503. Any other non-2xx or a body without a `results` array → 503 (`search_bad_response`).
 - The query holds the ISBN, so it is never logged.
-- `shortcut: the review query reuses the first hit's title and so depends on that hit being the right book; switch to the title Gemini identifies (a second Gemini call) if live checks show wrong-book reviews.`
+- `shortcut: the review query reuses the first matching hit's title, which a shop may fill with keywords; switch to the title Gemini identifies (a second Gemini call) if live checks show wrong-book reviews.`
 
 ### 5.3 Validation (`app/Actions/Books/ValidateIsbnLookupResult.php`, built in ISBN03)
 

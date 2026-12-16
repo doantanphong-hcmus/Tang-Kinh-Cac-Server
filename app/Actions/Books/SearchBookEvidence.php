@@ -25,14 +25,18 @@ final class SearchBookEvidence
      */
     public function handle(string $normalizedIsbn): array
     {
-        $isbnResults = $this->search("ISBN {$normalizedIsbn}");
+        // Tavily also returns generic ISBN tool pages and other books: only a hit that shows this ISBN is evidence.
+        $isbnResults = array_values(array_filter(
+            $this->search("\"{$normalizedIsbn}\""),
+            fn (array $result): bool => str_contains(str_replace(['-', ' '], '', $result['url'].$result['title'].$result['content']), $normalizedIsbn),
+        ));
 
         if ($isbnResults === []) {
             return [];
         }
 
-        // shortcut: the review query reuses the first hit's title and so depends on that hit being the right book; switch to the title Gemini identifies if live checks show wrong-book reviews.
-        $title = preg_split('/\s[:|\-–]\s/u', $isbnResults[0]['title'])[0];
+        // shortcut: the review query reuses the first matching hit's title, which a shop may fill with keywords; switch to the title Gemini identifies if live checks show wrong-book reviews.
+        $title = preg_split('/\s[:|\-–]\s|;|\s\(/u', $isbnResults[0]['title'])[0];
         $evidence = [];
 
         foreach ([...$isbnResults, ...$this->search("{$title} review đánh giá")] as $result) {
@@ -60,7 +64,7 @@ final class SearchBookEvidence
         try {
             $response = Http::withToken($key)
                 ->timeout(self::TIMEOUT_SECONDS)
-                ->post(self::ENDPOINT, ['query' => $query, 'search_depth' => 'basic', 'max_results' => 8]);
+                ->post(self::ENDPOINT, ['query' => $query, 'search_depth' => 'basic', 'max_results' => 8, 'country' => 'vietnam']);
         } catch (ConnectionException $exception) {
             throw str_contains($exception->getMessage(), 'cURL error 28')
                 ? IsbnLookupFailed::timeout()

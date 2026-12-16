@@ -55,7 +55,7 @@ final class IsbnLookupTest extends TestCase
                 ->assertStatus(503)
                 ->assertJsonPath('error.code', 'ISBN_LOOKUP_UNAVAILABLE');
 
-            Http::assertSent(fn (Request $request): bool => $request['query'] === "ISBN {$normalized}");
+            Http::assertSent(fn (Request $request): bool => $request['query'] === "\"{$normalized}\"");
         }
     }
 
