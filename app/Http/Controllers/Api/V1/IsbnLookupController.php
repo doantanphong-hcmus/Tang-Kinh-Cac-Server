@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1;
 
-use App\Exceptions\IsbnLookupFailed;
+use App\Actions\Books\LookupBookByIsbn;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\IsbnLookupRequest;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
@@ -16,7 +16,7 @@ final class IsbnLookupController extends Controller
     /**
      * The limit sits here, after validation, because the spec counts only accepted lookups.
      */
-    public function __invoke(IsbnLookupRequest $request): JsonResponse
+    public function __invoke(IsbnLookupRequest $request, LookupBookByIsbn $lookupBookByIsbn): JsonResponse
     {
         $limiterKey = 'isbn-lookup:'.$request->user()->getKey();
 
@@ -27,7 +27,6 @@ final class IsbnLookupController extends Controller
 
         RateLimiter::hit($limiterKey, 60);
 
-        // ISBN05 replaces this with the Gemini lookup.
-        throw IsbnLookupFailed::unavailable('not_implemented');
+        return response()->json(['data' => $lookupBookByIsbn->handle($request->validated('isbn'))]);
     }
 }

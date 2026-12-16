@@ -6,6 +6,7 @@ namespace Tests\Feature\Books;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -19,6 +20,7 @@ final class IsbnLookupTest extends TestCase
         parent::setUp();
 
         Http::preventStrayRequests();
+        config(['services.tavily.key' => 'tvly-test-key', 'services.gemini.key' => 'gemini-test-key']);
     }
 
     public function test_requires_authentication(): void
@@ -45,12 +47,15 @@ final class IsbnLookupTest extends TestCase
     public function test_accepts_spaced_hyphenated_and_lowercase_x_isbns(): void
     {
         Sanctum::actingAs(User::factory()->create());
+        // A failing search ends each lookup early; the point here is the ISBN the provider receives.
+        Http::fake(['api.tavily.com/*' => Http::response([], 500)]);
 
-        foreach (['978-0-306-40615-7', ' 978 0306 406157 ', '0-306-40615-2', '0-8044-2957-x'] as $isbn) {
-            // 503 until ISBN05 wires Gemini in; the point here is that validation lets them through.
+        foreach (['978-0-306-40615-7' => '9780306406157', ' 978 0306 406157 ' => '9780306406157', '0-306-40615-2' => '0306406152', '0-8044-2957-x' => '080442957X'] as $isbn => $normalized) {
             $this->postJson('/api/v1/books/isbn-lookup', ['isbn' => $isbn])
                 ->assertStatus(503)
                 ->assertJsonPath('error.code', 'ISBN_LOOKUP_UNAVAILABLE');
+
+            Http::assertSent(fn (Request $request): bool => $request['query'] === "ISBN {$normalized}");
         }
     }
 
@@ -58,6 +63,7 @@ final class IsbnLookupTest extends TestCase
     {
         $reader = User::factory()->create();
         Sanctum::actingAs($reader);
+        Http::fake(['api.tavily.com/*' => Http::response([], 500)]);
 
         for ($attempt = 0; $attempt < 3; $attempt++) {
             $this->postJson('/api/v1/books/isbn-lookup', ['isbn' => 'not-an-isbn'])->assertUnprocessable();

@@ -16,7 +16,7 @@ final class ValidateIsbnLookupResult
     private const array REVIEW_SOURCE_KINDS = ['editorial_review', 'reader_review'];
 
     /**
-     * @param  list<string>  $groundedUrls  The final URLs of the grounding chunks.
+     * @param  list<string>  $groundedUrls  The URLs of the search evidence Gemini was given.
      * @return array<string, mixed>
      *
      * @throws IsbnLookupFailed
