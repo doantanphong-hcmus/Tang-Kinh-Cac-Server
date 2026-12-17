@@ -10,7 +10,7 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * Defaults to a pending book order; use vipPackage() for a VIP order.
+ * Defaults to a pending book order; use vipPackage() or topUp() for the other products.
  *
  * @extends Factory<PaymentOrder>
  */
@@ -52,6 +52,17 @@ class PaymentOrderFactory extends Factory
             'list_price_vnd' => 69000,
             'amount_vnd' => 69000,
             'vip_duration_days' => 30,
+        ]);
+    }
+
+    public function topUp(int $amountVnd = 100000): static
+    {
+        return $this->state(fn (): array => [
+            'product_type' => 'top_up',
+            'book_id' => null,
+            'product_name' => 'Nạp '.number_format($amountVnd, 0, ',', '.').' ₫',
+            'list_price_vnd' => $amountVnd,
+            'amount_vnd' => $amountVnd,
         ]);
     }
 

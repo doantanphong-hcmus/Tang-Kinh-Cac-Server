@@ -24,6 +24,7 @@ class DatabaseSeeder extends Seeder
             ImportedCatalogSeeder::class,
             MediaSeeder::class,
             LocalMediaSeeder::class,
+            WalletSeeder::class,
         ]);
     }
 }

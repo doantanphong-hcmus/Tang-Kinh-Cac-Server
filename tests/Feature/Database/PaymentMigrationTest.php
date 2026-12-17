@@ -10,6 +10,7 @@ use App\Models\PaymentOrder;
 use App\Models\PaymentTransaction;
 use App\Models\User;
 use App\Models\VipPeriod;
+use App\Models\WalletEntry;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -26,9 +27,10 @@ final class PaymentMigrationTest extends TestCase
         PaymentOrder::factory()->underReview('late')->create();
         PaymentOrder::factory()->expired()->create();
         VipPeriod::factory()->create();
+        WalletEntry::factory()->create();
 
-        $this->assertDatabaseCount('payment_orders', 5);
-        $this->assertSame(2, PaymentOrder::query()->where('status', 'paid')->count());
+        $this->assertDatabaseCount('payment_orders', 6);
+        $this->assertSame(3, PaymentOrder::query()->where('status', 'paid')->count());
     }
 
     public function test_duplicate_provider_transaction_is_rejected(): void
@@ -100,6 +102,8 @@ final class PaymentMigrationTest extends TestCase
             'paid without paid time' => [['status' => 'paid']],
             'under review without a reason' => [['status' => 'under_review']],
             'cancelled without cancel time' => [['status' => 'cancelled']],
+            'top-up with a book' => [['product_type' => 'top_up']],
+            'top-up with a discount' => [['product_type' => 'top_up', 'book_id' => null, 'discount_vnd' => 1000, 'amount_vnd' => 48000]],
         ];
     }
 
@@ -157,5 +161,58 @@ final class PaymentMigrationTest extends TestCase
         $this->expectException(QueryException::class);
 
         Book::query()->whereKey($order->book_id)->delete();
+    }
+
+    public function test_balance_cannot_go_negative(): void
+    {
+        $user = User::factory()->create();
+
+        $this->expectException(QueryException::class);
+
+        $user->forceFill(['balance_vnd' => -1])->save();
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    #[DataProvider('invalidWalletEntryProvider')]
+    public function test_inconsistent_wallet_entry_is_rejected(array $attributes): void
+    {
+        $this->expectException(QueryException::class);
+
+        WalletEntry::factory()->create($attributes);
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>}>
+     */
+    public static function invalidWalletEntryProvider(): array
+    {
+        return [
+            'negative top-up' => [['amount_vnd' => -100000]],
+            'positive purchase' => [['type' => 'purchase', 'amount_vnd' => 49000]],
+            'refund without a refund row' => [['type' => 'refund']],
+            'negative balance after' => [['balance_after_vnd' => -1]],
+            'unknown type' => [['type' => 'bonus']],
+        ];
+    }
+
+    public function test_second_credit_for_the_same_order_is_rejected(): void
+    {
+        $entry = WalletEntry::factory()->create();
+
+        $this->expectException(QueryException::class);
+
+        WalletEntry::factory()->create(['order_id' => $entry->order_id, 'balance_after_vnd' => 200000]);
+    }
+
+    public function test_purchase_request_id_is_unique_per_user(): void
+    {
+        $order = PaymentOrder::factory()->create(['purchase_request_id' => '0b7f8f6e-3c3a-4f7e-9d1b-6f0c2c1e8a11']);
+        PaymentOrder::factory()->create(['purchase_request_id' => $order->purchase_request_id]);
+
+        $this->expectException(QueryException::class);
+
+        PaymentOrder::factory()->create(['user_id' => $order->user_id, 'purchase_request_id' => $order->purchase_request_id]);
     }
 }

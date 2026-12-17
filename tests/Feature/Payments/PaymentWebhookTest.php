@@ -122,6 +122,25 @@ final class PaymentWebhookTest extends TestCase
         $this->assertDatabaseCount('book_ownerships', 1);
     }
 
+    public function test_a_top_up_credits_the_balance_once_however_often_the_bank_reports_it(): void
+    {
+        $user = User::factory()->create();
+        $order = PaymentOrder::factory()->topUp(500000)->for($user)->create();
+        $mismatch = PaymentOrder::factory()->topUp(100000)->for($user)->create();
+
+        $this->transfer($order, ['id' => 91])->assertOk();
+        $this->transfer($order, ['id' => 91])->assertOk();
+        $this->transfer($order, ['id' => 92])->assertOk();
+        $this->transfer($mismatch, ['transferAmount' => 99000])->assertOk();
+
+        $this->assertOrder($order, 'paid', null);
+        $this->assertTransaction('92', $order, 'order_closed');
+        $this->assertOrder($mismatch, 'under_review', 'amount_mismatch');
+        $this->assertSame(500000, $user->fresh()?->balance_vnd);
+        $this->assertDatabaseHas('wallet_entries', ['order_id' => $order->id, 'type' => 'top_up', 'amount_vnd' => 500000, 'balance_after_vnd' => 500000]);
+        $this->assertDatabaseCount('wallet_entries', 1);
+    }
+
     public function test_transfers_that_cannot_be_tied_to_one_order_are_kept_for_support(): void
     {
         $order = PaymentOrder::factory()->create();

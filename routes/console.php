@@ -11,6 +11,7 @@ use App\Models\PaymentResolution;
 use App\Models\PaymentTransaction;
 use App\Models\User;
 use App\Models\VipPeriod;
+use App\Models\WalletEntry;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -146,7 +147,7 @@ Artisan::command('payments:resolve {transaction : Transaction id from payments:r
     $this->info($this->option('fulfil') ? "Order {$order?->reference} paid and access granted." : "Transaction {$this->argument('transaction')} dismissed.");
 })->purpose('Settle a reviewed transfer: grant access (--fulfil) or close it with no access (--dismiss)');
 
-Artisan::command('payments:refund {reference} {--amount= : VND, at most what was received minus earlier refunds} {--revoke-access} {--note=}', function () use ($supportAgent): void {
+Artisan::command('payments:refund {reference} {--amount= : VND, at most what was paid minus earlier refunds} {--revoke-access} {--note=}', function () use ($supportAgent): void {
     $amount = filter_var($this->option('amount'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
     if ($amount === false) {
         $this->fail('--amount must be a positive whole number of VND.');
@@ -155,11 +156,18 @@ Artisan::command('payments:refund {reference} {--amount= : VND, at most what was
         $this->fail('--note is required so the refund can be audited.');
     }
 
+    // Money never leaves the app (owner decision 2026-12-17): a refund goes back to the reader's balance at once.
     $refund = DB::transaction(function () use ($amount, $supportAgent): PaymentRefund {
+        // Lock order matches matching (PAY13): order, then user.
         $order = PaymentOrder::query()->where('reference', mb_strtoupper((string) $this->argument('reference')))->lockForUpdate()->first()
             ?? $this->fail('Order not found.');
-        $received = (int) $order->transactions()->where('transfer_type', 'in')->sum('amount_vnd');
-        $refundable = $received - (int) PaymentRefund::query()->where('order_id', $order->id)->sum('amount_vnd');
+        if ($order->product_type === 'top_up') {
+            $this->fail('Top-ups are not refundable.');
+        }
+        if ($order->status !== 'paid') {
+            $this->fail("Only paid orders can be refunded (status: {$order->status}).");
+        }
+        $refundable = $order->amount_vnd - (int) PaymentRefund::query()->where('order_id', $order->id)->sum('amount_vnd');
         if ($amount > $refundable) {
             $this->fail("Only {$refundable} VND of this order can still be refunded.");
         }
@@ -167,11 +175,16 @@ Artisan::command('payments:refund {reference} {--amount= : VND, at most what was
         $refund = PaymentRefund::query()->create([
             'order_id' => $order->id,
             'amount_vnd' => $amount,
+            'status' => 'completed',
+            'completed_at' => now(),
             'revoke_access' => (bool) $this->option('revoke-access'),
             'note' => (string) $this->option('note'),
             'recorded_by' => $supportAgent(),
         ]);
-        $order->update(['refund_status' => 'pending']);
+        $order->update(['refund_status' => 'completed']);
+
+        $user = User::query()->lockForUpdate()->findOrFail($order->user_id);
+        WalletEntry::post($user, 'refund', $amount, $order, $refund);
 
         if ($this->option('revoke-access')) {
             // Only the entitlement this order paid for; other purchases of the reader stay untouched.
@@ -179,7 +192,6 @@ Artisan::command('payments:refund {reference} {--amount= : VND, at most what was
                 ->update(['revoked_at' => now(), 'revoked_by_refund_id' => $refund->id, 'updated_at' => now()]);
             $period = VipPeriod::query()->where('order_id', $order->id)->whereNull('revoked_at')->first();
             if ($period !== null) {
-                $user = User::query()->lockForUpdate()->findOrFail($order->user_id);
                 // Periods stack end to end, so removing this one's unused time shortens the membership by exactly that much.
                 $unusedSeconds = (int) max(0, now()->max($period->starts_at)->diffInSeconds($period->ends_at, false));
                 if ($unusedSeconds > 0 && $user->vip_expires_at !== null) {
@@ -197,27 +209,5 @@ Artisan::command('payments:refund {reference} {--amount= : VND, at most what was
         return $refund;
     });
 
-    $this->info("Refund {$refund->id} recorded as pending. Send the money, then run payments:refund-complete {$refund->id} --bank-ref=...");
-})->purpose('Record a manual refund for an order, optionally revoking what it bought');
-
-Artisan::command('payments:refund-complete {refund} {--bank-ref= : Reference of the outgoing bank transfer}', function (): void {
-    if (blank($this->option('bank-ref'))) {
-        $this->fail('--bank-ref is required as proof the money was sent.');
-    }
-
-    DB::transaction(function (): void {
-        $orderId = PaymentRefund::query()->whereKey($this->argument('refund'))->value('order_id') ?? $this->fail('Refund not found.');
-        $order = PaymentOrder::query()->lockForUpdate()->findOrFail($orderId);
-        $refund = PaymentRefund::query()->lockForUpdate()->findOrFail($this->argument('refund'));
-        if ($refund->status !== 'pending') {
-            $this->fail("Refund {$refund->id} is already completed.");
-        }
-
-        $refund->update(['status' => 'completed', 'completed_at' => now(), 'bank_reference' => (string) $this->option('bank-ref')]);
-        if (! PaymentRefund::query()->where('order_id', $order->id)->where('status', 'pending')->exists()) {
-            $order->update(['refund_status' => 'completed']);
-        }
-    });
-
-    $this->info("Refund {$this->argument('refund')} completed.");
-})->purpose('Mark a recorded refund as sent, with the bank transfer reference');
+    $this->info("Refund {$refund->id}: {$refund->amount_vnd} VND credited to the reader's balance.");
+})->purpose('Refund a paid book or VIP order to the reader\'s balance, optionally revoking what it bought');

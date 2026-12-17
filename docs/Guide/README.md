@@ -10,7 +10,7 @@ The API currently provides:
 - Author, genre, and detailed book metadata.
 - Authorized EPUB discovery and download.
 - Audiobook discovery, ordered track listings, and seekable audio streaming.
-- Book and VIP purchases by bank transfer (VietQR), with a library of owned books and VIP history.
+- An in-app balance: fixed-amount top-ups by bank transfer (VietQR), instant book and VIP purchases from the balance, a balance history, a library of owned books, and VIP history.
 - A reader community: posts with images, threaded comments, reactions, follows, search, topics, and in-app notifications.
 - ISBN lookup: a cited Vietnamese profile of any book (metadata, introduction, reviews, praise, criticism) from public web sources.
 - Stable JSON response envelopes and machine-readable errors.
@@ -49,7 +49,8 @@ The machine-readable contract is also available as [OpenAPI 3.0](../../openapi/o
 | `GET` | `/books/{book}/audio-tracks` | Bearer token | Get ordered tracks and signed URLs |
 | `GET` | `/media/{file}/download` | Signed URL | Download EPUB content |
 | `GET` | `/audio-tracks/{track}/stream` | Signed URL | Stream audio with byte-range support |
-| Various | `/payments/...` | Bearer token | Quotes, orders, status polling, and cancellation; see [Payments](payments.md) |
+| Various | `/payments/...` | Bearer token | Quotes, top-ups, purchases from the balance, order polling, and cancellation; see [Payments](payments.md) |
+| `GET` | `/me/wallet`, `/me/wallet/entries` | Bearer token | Get the balance and its history |
 | `GET` | `/me/library` | Bearer token | List books the reader owns |
 | `GET` | `/me/membership` | Bearer token | Get VIP status and history |
 | `POST`, `DELETE` | `/me/avatar`, `/me/cover` | Bearer token | Upload, replace, or remove the avatar and profile cover; see [Avatar and profile cover](profile-images.md) |

@@ -45,6 +45,14 @@ final class PaymentOrderResource extends JsonResource
             'expires_at' => $this->expires_at->utc()->format('Y-m-d\TH:i:s\Z'),
             'paid_at' => $this->paid_at?->utc()->format('Y-m-d\TH:i:s\Z'),
             'fulfilment' => match (true) {
+                $this->product_type === 'top_up' && $this->status === 'paid' => [
+                    'type' => 'wallet_credit',
+                    'book_id' => null,
+                    'acquired_at' => $this->paid_at?->utc()->format('Y-m-d\TH:i:s\Z'),
+                    'starts_at' => null,
+                    'ends_at' => null,
+                    'revoked_at' => null,
+                ],
                 $this->ownership !== null => [
                     'type' => 'book_ownership',
                     'book_id' => $this->ownership->book_id,

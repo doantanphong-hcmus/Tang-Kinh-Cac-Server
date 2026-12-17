@@ -1678,17 +1678,21 @@ paths:
                 bookNotPurchasable:
                   value:
                     error: { code: BOOK_NOT_PURCHASABLE, message: This book is not for sale., request_id: 01JD0EXAMPLE00000000000000 }
-  /payments/orders:
+  /payments/top-ups:
     post:
       tags: [Payments]
-      summary: Create an order, or return the reader's identical live pending order
-      operationId: createPaymentOrder
+      summary: Start a balance top-up by bank transfer, or return the reader's identical live pending top-up
+      operationId: createTopUp
       description: >-
-        Send only what to buy; any price field in the body is ignored. The
-        server freezes the quote into the order. If the reader already has a
-        pending, unexpired order for the same product, that order is returned
-        with 200 instead of creating a second one. Limited to 10 requests per
-        minute and a configured number of unpaid orders per reader.
+        amount_vnd must be one of top_up_amounts_vnd from GET /me/wallet. The
+        response carries a VietQR payload with the amount and reference
+        prefilled; the reader scans it and must not change either. When SePay
+        reports the transfer the order becomes paid and the balance goes up by
+        amount_vnd; poll GET /payments/orders/{reference} or GET /me/wallet.
+        A repeat with the same amount while the first is still pending returns
+        that order with 200. Top-ups are never refunded to a bank. Limited to
+        10 requests per minute (shared with purchases and cancels) and a
+        configured number of unpaid orders per reader.
       security:
         - bearerAuth: []
       requestBody:
@@ -1697,17 +1701,13 @@ paths:
           application/json:
             schema:
               type: object
-              required: [product_type]
+              required: [amount_vnd]
               properties:
-                product_type: { type: string, enum: [book, vip_package] }
-                book_id: { type: integer, format: int64, minimum: 1, description: Required when product_type is book. }
-                package_code: { type: string, maxLength: 32, description: Required when product_type is vip_package. }
-            examples:
-              book: { value: { product_type: book, book_id: 12 } }
-              vip: { value: { product_type: vip_package, package_code: vip_3m } }
+                amount_vnd: { type: integer, enum: [50000, 100000, 200000, 500000, 1000000], description: One of the fixed amounts the server lists in GET /me/wallet. }
+            example: { amount_vnd: 100000 }
       responses:
         '201':
-          description: Order created.
+          description: Top-up created; show the QR from instructions.qr_payload.
           headers:
             X-Request-ID: { $ref: '#/components/headers/RequestId' }
           content:
@@ -1719,37 +1719,138 @@ paths:
                   status: pending
                   review_reason: null
                   refund_status: none
-                  product:
-                    type: vip_package
-                    book: null
-                    vip_package: { code: vip_1m, name: VIP 1 tháng }
-                  list_price_vnd: 69000
+                  product: { type: top_up, book: null, vip_package: null }
+                  list_price_vnd: 100000
                   discount_vnd: 0
-                  amount_vnd: 69000
-                  vip_duration_days: 30
+                  amount_vnd: 100000
+                  vip_duration_days: null
                   created_at: '2026-12-10T07:00:00Z'
                   expires_at: '2026-12-10T07:30:00Z'
                   paid_at: null
+                  fulfilment: null
                   instructions:
                     bank_name: BIDV
                     bank_bin: '970418'
                     account_number: '0123456789'
                     account_name: TANG KINH CAC
-                    amount_vnd: 69000
+                    amount_vnd: 100000
                     transfer_content: TKC7H2K9QXM
-                    qr_payload: 00020101021238540010A00000072701240006970418011001234567890208QRIBFTTA53037045405690005802VN62150811TKC7H2K9QXM6304C0C4
+                    qr_payload: 00020101021238540010A00000072701240006970418011001234567890208QRIBFTTA5303704540610000058 02VN62150811TKC7H2K9QXM6304ABCD
                     expires_at: '2026-12-10T07:30:00Z'
                   support:
                     contact: support@example.com
                     message: Nếu bạn đã chuyển khoản nhưng đơn chưa cập nhật, đừng chuyển lại. Hãy liên hệ hỗ trợ kèm mã TKC7H2K9QXM.
         '200':
-          description: The reader's existing identical pending order; show it instead of starting a second payment.
+          description: The reader's existing identical pending top-up; show it instead of starting a second transfer.
           headers:
             X-Request-ID: { $ref: '#/components/headers/RequestId' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PaymentOrderResponse' }
         '401': *communityUnauthenticated
+        '422':
+          description: amount_vnd is missing or not one of the listed amounts.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example:
+                error: { code: VALIDATION_ERROR, message: The given data was invalid., request_id: 01JD0EXAMPLE00000000000000 }
+        '429':
+          description: TOO_MANY_PENDING_ORDERS (too many unpaid top-ups) or TOO_MANY_REQUESTS (rate limit).
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example:
+                error: { code: TOO_MANY_PENDING_ORDERS, message: You have too many unpaid orders. Pay or cancel one first., request_id: 01JD0EXAMPLE00000000000000 }
+        '503':
+          description: Top-ups are switched off by the operator. Spending an existing balance still works.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example:
+                error: { code: CHECKOUT_DISABLED, message: Purchasing is temporarily unavailable., request_id: 01JD0EXAMPLE00000000000000 }
+  /payments/purchases:
+    post:
+      tags: [Payments]
+      summary: Buy a book or VIP package from the balance
+      operationId: purchaseWithBalance
+      description: >-
+        Send only what to buy; the server prices it (VIP readers get the book
+        discount, as in GET /payments/quote). The order, the access and the
+        debit happen together or not at all, and the order comes back already
+        paid. Generate request_id (a UUID) once per tap and resend the same one
+        on a retry: a repeat returns the first purchase with 200 and charges
+        nothing. Books and VIP packages can no longer be paid by bank transfer
+        directly; top up first. Limited to 10 requests per minute, shared with
+        top-ups and cancels.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [product_type, request_id]
+              properties:
+                product_type: { type: string, enum: [book, vip_package] }
+                book_id: { type: integer, format: int64, minimum: 1, description: Required when product_type is book. }
+                package_code: { type: string, maxLength: 32, description: Required when product_type is vip_package. }
+                request_id: { type: string, format: uuid, description: Idempotency key. The same value on a retry never charges twice. }
+            examples:
+              book: { value: { product_type: book, book_id: 12, request_id: 0b7f8f6e-3c3a-4f7e-9d1b-6f0c2c1e8a11 } }
+              vip: { value: { product_type: vip_package, package_code: vip_3m, request_id: 5d2c7a40-1e9b-4c55-8f0e-2b6a9d3c7e10 } }
+      responses:
+        '201':
+          description: Bought; fulfilment shows what was granted. Refresh GET /me/wallet for the new balance.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentOrderResponse' }
+              example:
+                data:
+                  reference: TKC3M8V1RZD
+                  status: paid
+                  review_reason: null
+                  refund_status: none
+                  product:
+                    type: book
+                    book: { id: 12, slug: dai-viet-su-ky-toan-thu, title: Đại Việt Sử Ký Toàn Thư, access_level: premium }
+                    vip_package: null
+                  list_price_vnd: 49000
+                  discount_vnd: 4900
+                  amount_vnd: 44100
+                  vip_duration_days: null
+                  created_at: '2026-12-10T07:00:00Z'
+                  expires_at: '2026-12-10T07:00:00Z'
+                  paid_at: '2026-12-10T07:00:00Z'
+                  fulfilment: { type: book_ownership, book_id: 12, acquired_at: '2026-12-10T07:00:00Z', starts_at: null, ends_at: null, revoked_at: null }
+                  instructions: null
+                  support: { contact: support@example.com, message: null }
+        '200':
+          description: A retry with a request_id already used for this product; the first purchase, charged once.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentOrderResponse' }
+        '401': *communityUnauthenticated
+        '402':
+          description: The balance is lower than the price; send the reader to top up. Nothing was charged.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example:
+                error: { code: INSUFFICIENT_BALANCE, message: Your balance is too low. Top up first., request_id: 01JD0EXAMPLE00000000000000 }
         '404':
           description: The book is missing or unpublished, or the VIP package is unknown.
           headers:
@@ -1760,7 +1861,7 @@ paths:
               example:
                 error: { code: VIP_PACKAGE_NOT_FOUND, message: The VIP package was not found., request_id: 01JD0EXAMPLE00000000000000 }
         '409':
-          description: The reader already owns this book; open it instead of paying again.
+          description: BOOK_ALREADY_OWNED (open the book instead), or PURCHASE_REQUEST_REUSED (this request_id was used for a different product; generate a new one).
           headers:
             X-Request-ID: { $ref: '#/components/headers/RequestId' }
           content:
@@ -1777,27 +1878,11 @@ paths:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
               example:
                 error: { code: BOOK_NOT_PURCHASABLE, message: This book is not for sale., request_id: 01JD0EXAMPLE00000000000000 }
-        '429':
-          description: TOO_MANY_PENDING_ORDERS (too many unpaid orders) or TOO_MANY_REQUESTS (rate limit).
-          headers:
-            X-Request-ID: { $ref: '#/components/headers/RequestId' }
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ErrorResponse' }
-              example:
-                error: { code: TOO_MANY_PENDING_ORDERS, message: You have too many unpaid orders. Pay or cancel one first., request_id: 01JD0EXAMPLE00000000000000 }
-        '503':
-          description: Checkout is switched off by the operator.
-          headers:
-            X-Request-ID: { $ref: '#/components/headers/RequestId' }
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ErrorResponse' }
-              example:
-                error: { code: CHECKOUT_DISABLED, message: Purchasing is temporarily unavailable., request_id: 01JD0EXAMPLE00000000000000 }
+        '429': *communityLimited
+  /payments/orders:
     get:
       tags: [Payments]
-      summary: List the reader's orders, newest first (books and VIP together)
+      summary: List the reader's orders, newest first (top-ups, books and VIP together)
       operationId: listPaymentOrders
       security:
         - bearerAuth: []
@@ -1841,9 +1926,9 @@ paths:
   /payments/orders/{reference}/cancel:
     post:
       tags: [Payments]
-      summary: Cancel an unpaid order
+      summary: Cancel an unpaid top-up
       description: >-
-        Allowed only while pending; repeating it on a cancelled order returns the
+        Allowed only while pending (only top-ups are ever pending); repeating it on a cancelled order returns the
         order unchanged. Cancelling moves no money. If the reader still transfers
         money afterwards, the order goes to under_review.
       operationId: cancelPaymentOrder
@@ -1928,6 +2013,68 @@ paths:
                   periods:
                     - { order_reference: TKC7H2K9QXM, package_code: vip_1m, starts_at: '2026-12-20T03:00:00Z', ends_at: '2027-01-19T03:00:00Z', revoked_at: null }
         '401': *communityUnauthenticated
+  /me/wallet:
+    get:
+      tags: [Payments]
+      summary: Get the reader's balance and the top-up amounts on offer
+      operationId: getWallet
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The balance in VND. top_up_enabled is false while the operator has top-ups switched off.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Wallet' }
+              example:
+                data: { balance_vnd: 455900, top_up_amounts_vnd: [50000, 100000, 200000, 500000, 1000000], top_up_enabled: true }
+        '401': *communityUnauthenticated
+  /me/wallet/entries:
+    get:
+      tags: [Payments]
+      summary: List every change to the reader's balance, newest first
+      operationId: listWalletEntries
+      security:
+        - bearerAuth: []
+      parameters: [*communityPage, *communityPerPage]
+      responses:
+        '200':
+          description: A page of ledger rows. amount_vnd is signed (+ top-up or refund, − purchase).
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/WalletEntry' }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+              example:
+                data:
+                  - id: 2
+                    type: purchase
+                    amount_vnd: -44100
+                    balance_after_vnd: 455900
+                    order: { reference: TKC3M8V1RZD, product_type: book, product_name: Đại Việt Sử Ký Toàn Thư }
+                    created_at: '2026-12-10T07:05:14Z'
+                  - id: 1
+                    type: top_up
+                    amount_vnd: 500000
+                    balance_after_vnd: 500000
+                    order: { reference: TKC7H2K9QXM, product_type: top_up, product_name: Nạp 500.000 ₫ }
+                    created_at: '2026-12-10T07:01:02Z'
+                meta: { current_page: 1, per_page: 20, total: 2, last_page: 1 }
+        '401': *communityUnauthenticated
+        '422': *communityInvalid
   /me/avatar:
     post:
       tags: [Profile]
@@ -3399,7 +3546,7 @@ components:
       type: object
       required: [type, book, vip_package]
       properties:
-        type: { type: string, enum: [book, vip_package] }
+        type: { type: string, enum: [top_up, book, vip_package], description: 'top_up adds to the balance; book and vip_package are bought from it.' }
         book:
           type: object
           nullable: true
@@ -3430,7 +3577,7 @@ components:
           type: string
           enum: [pending, paid, expired, cancelled, under_review]
           description: >-
-            pending = waiting for the transfer; paid = confirmed and access granted;
+            pending = waiting for the top-up transfer; paid = confirmed and access or balance granted;
             expired = window passed with no matching transfer; cancelled = cancelled
             by the reader; under_review = money arrived but needs support.
         review_reason: { type: string, nullable: true, enum: [amount_mismatch, late, already_owned, order_closed], description: Set only when status is under_review. }
@@ -3446,10 +3593,10 @@ components:
         fulfilment:
           type: object
           nullable: true
-          description: What the order granted; null until it is paid. revoked_at is set when a refund revoked the access.
+          description: What the order granted; null until it is paid. wallet_credit means a top-up reached the balance. revoked_at is set when a refund revoked the access.
           required: [type, book_id, acquired_at, starts_at, ends_at, revoked_at]
           properties:
-            type: { type: string, enum: [book_ownership, vip_period] }
+            type: { type: string, enum: [book_ownership, vip_period, wallet_credit] }
             book_id: { type: integer, format: int64, nullable: true, description: Set for book_ownership. }
             acquired_at: { type: string, format: date-time }
             starts_at: { type: string, format: date-time, nullable: true, description: Set for vip_period. }
@@ -3489,6 +3636,32 @@ components:
             access_level: { type: string, enum: [free, vip, premium] }
         acquired_at: { type: string, format: date-time }
         order_reference: { type: string, nullable: true, description: Null for a book granted by support without an order. }
+    Wallet:
+      type: object
+      required: [balance_vnd, top_up_amounts_vnd, top_up_enabled]
+      properties:
+        balance_vnd: { type: integer, minimum: 0, description: Spendable balance. Money in the balance is never paid back to a bank. }
+        top_up_amounts_vnd:
+          type: array
+          description: The only amounts POST /payments/top-ups accepts.
+          items: { type: integer, minimum: 1 }
+        top_up_enabled: { type: boolean }
+    WalletEntry:
+      type: object
+      required: [id, type, amount_vnd, balance_after_vnd, order, created_at]
+      properties:
+        id: { type: integer, format: int64 }
+        type: { type: string, enum: [top_up, purchase, refund], description: refund means support returned a purchase to the balance. }
+        amount_vnd: { type: integer, description: 'Signed: positive for top_up and refund, negative for purchase.' }
+        balance_after_vnd: { type: integer, minimum: 0 }
+        order:
+          type: object
+          required: [reference, product_type, product_name]
+          properties:
+            reference: { type: string }
+            product_type: { type: string, enum: [top_up, book, vip_package] }
+            product_name: { type: string }
+        created_at: { type: string, format: date-time }
     Membership:
       type: object
       required: [is_active, expires_at, periods]

@@ -11,7 +11,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Freezes a server quote into a pending order, or returns the reader's identical live pending order.
+ * Opens a pending top-up the reader pays by bank transfer, or returns their identical live pending top-up.
  * The caller reads wasRecentlyCreated to tell a new order from a reused one.
  */
 final class CreatePaymentOrder
@@ -20,23 +20,18 @@ final class CreatePaymentOrder
 
     private const int REFERENCE_ATTEMPTS = 3;
 
-    public function __construct(private readonly QuotePurchase $quotePurchase) {}
-
     /**
-     * @param  'book'|'vip_package'  $productType
+     * The amount must be one of config('payments.top_up_amounts'); TopUpRequest checks it.
      */
-    public function handle(User $user, string $productType, int|string $product): PaymentOrder
+    public function handle(User $user, int $amountVnd): PaymentOrder
     {
         if (! config('payments.checkout_enabled')) {
             throw PurchaseRejected::checkoutDisabled();
         }
 
-        return DB::transaction(function () use ($user, $productType, $product): PaymentOrder {
+        return DB::transaction(function () use ($user, $amountVnd): PaymentOrder {
             // Locking the reader row serialises their checkouts, so the reuse check and the pending cap cannot race.
             $lockedUser = User::query()->lockForUpdate()->findOrFail($user->id);
-            $quote = $productType === 'book'
-                ? $this->quotePurchase->forBook($lockedUser, (int) $product)
-                : $this->quotePurchase->forVipPackage($lockedUser, (string) $product);
 
             $livePending = PaymentOrder::query()
                 ->where('user_id', $lockedUser->id)
@@ -44,9 +39,8 @@ final class CreatePaymentOrder
                 ->where('expires_at', '>', now());
 
             $identical = (clone $livePending)
-                ->where('product_type', $quote['product_type'])
-                ->where('book_id', $quote['book']?->id)
-                ->where('vip_package_code', $quote['vip_package_code'])
+                ->where('product_type', 'top_up')
+                ->where('amount_vnd', $amountVnd)
                 ->latest('id')
                 ->first();
 
@@ -58,17 +52,17 @@ final class CreatePaymentOrder
                 throw PurchaseRejected::tooManyPendingOrders();
             }
 
-            $order = $this->insertWithFreshReference([
+            return self::insertWithFreshReference([
                 'user_id' => $lockedUser->id,
-                'product_type' => $quote['product_type'],
-                'book_id' => $quote['book']?->id,
-                'vip_package_code' => $quote['vip_package_code'],
-                'product_name' => $quote['product_name'],
-                'list_price_vnd' => $quote['list_price_vnd'],
-                'discount_vnd' => $quote['discount_vnd'],
-                'discount_reason' => $quote['discount_reason'],
-                'amount_vnd' => $quote['amount_vnd'],
-                'vip_duration_days' => $quote['vip_duration_days'],
+                'product_type' => 'top_up',
+                'book_id' => null,
+                'vip_package_code' => null,
+                'product_name' => 'Nạp '.number_format($amountVnd, 0, ',', '.').' ₫',
+                'list_price_vnd' => $amountVnd,
+                'discount_vnd' => 0,
+                'discount_reason' => null,
+                'amount_vnd' => $amountVnd,
+                'vip_duration_days' => null,
                 'status' => 'pending',
                 'review_reason' => null,
                 'refund_status' => 'none',
@@ -76,8 +70,6 @@ final class CreatePaymentOrder
                 'paid_at' => null,
                 'cancelled_at' => null,
             ]);
-
-            return $order->setRelation('book', $quote['book']);
         });
     }
 
@@ -96,9 +88,11 @@ final class CreatePaymentOrder
     }
 
     /**
+     * Inserts an order under a fresh reference, retrying on the rare collision. Call inside a transaction.
+     *
      * @param  array<string, mixed>  $attributes
      */
-    private function insertWithFreshReference(array $attributes): PaymentOrder
+    public static function insertWithFreshReference(array $attributes): PaymentOrder
     {
         for ($attempt = 1; ; $attempt++) {
             try {

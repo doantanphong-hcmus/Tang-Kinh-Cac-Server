@@ -90,24 +90,34 @@ final class PaymentSupportCommandTest extends TestCase
         $this->assertDatabaseCount('book_ownerships', 0);
     }
 
-    public function test_refund_without_revoke_keeps_access_and_completes_in_two_steps(): void
+    public function test_fulfil_credits_a_reviewed_top_up_exactly_once(): void
+    {
+        $order = PaymentOrder::factory()->topUp(200000)->underReview()->create();
+        $transaction = PaymentTransaction::factory()->create(['matched_order_id' => $order->id, 'match_status' => 'amount_mismatch', 'amount_vnd' => 200000]);
+
+        $this->artisan('payments:resolve', ['transaction' => $transaction->id, '--fulfil' => true, '--note' => 'Reader confirmed'])->assertSuccessful();
+        $this->artisan('payments:resolve', ['transaction' => $transaction->id, '--fulfil' => true, '--note' => 'Again'])->assertFailed();
+
+        $this->assertSame(200000, User::query()->findOrFail($order->user_id)->balance_vnd);
+        $this->assertDatabaseHas('wallet_entries', ['order_id' => $order->id, 'type' => 'top_up', 'amount_vnd' => 200000, 'balance_after_vnd' => 200000]);
+        $this->assertDatabaseCount('wallet_entries', 1);
+    }
+
+    public function test_refund_without_revoke_keeps_access_and_credits_the_balance(): void
     {
         [$order, $ownership] = $this->paidBookOrder();
 
         $this->artisan('payments:refund', ['reference' => $order->reference, '--amount' => 20000, '--note' => 'Goodwill'])->assertSuccessful();
         $refund = PaymentRefund::query()->sole();
 
-        $this->assertSame('pending', $order->fresh()?->refund_status);
-        $this->assertNull($ownership->fresh()?->revoked_at);
-
-        $this->artisan('payments:refund-complete', ['refund' => $refund->id, '--bank-ref' => 'FT123'])->assertSuccessful();
-
-        $this->assertDatabaseHas('payment_refunds', ['id' => $refund->id, 'status' => 'completed', 'bank_reference' => 'FT123']);
+        $this->assertSame('completed', $refund->status);
         $this->assertSame('completed', $order->fresh()?->refund_status);
-        $this->artisan('payments:refund-complete', ['refund' => $refund->id, '--bank-ref' => 'FT123'])->assertFailed();
+        $this->assertNull($ownership->fresh()?->revoked_at);
+        $this->assertSame(20000, User::query()->findOrFail($order->user_id)->balance_vnd);
+        $this->assertDatabaseHas('wallet_entries', ['order_id' => $order->id, 'refund_id' => $refund->id, 'type' => 'refund', 'amount_vnd' => 20000, 'balance_after_vnd' => 20000]);
     }
 
-    public function test_refund_cannot_exceed_what_was_received(): void
+    public function test_refund_cannot_exceed_what_was_paid(): void
     {
         [$order] = $this->paidBookOrder();
 
@@ -116,6 +126,21 @@ final class PaymentSupportCommandTest extends TestCase
         $this->artisan('payments:refund', ['reference' => $order->reference, '--amount' => 0, '--note' => 'zero'])->assertFailed();
 
         $this->assertDatabaseCount('payment_refunds', 1);
+        $this->assertSame(30000, User::query()->findOrFail($order->user_id)->balance_vnd);
+    }
+
+    public function test_top_ups_and_unpaid_orders_are_not_refundable(): void
+    {
+        $topUp = PaymentOrder::factory()->topUp()->paid()->create();
+        $pending = PaymentOrder::factory()->create();
+
+        $this->artisan('payments:refund', ['reference' => $topUp->reference, '--amount' => 1000, '--note' => 'x'])
+            ->expectsOutputToContain('Top-ups are not refundable.')
+            ->assertFailed();
+        $this->artisan('payments:refund', ['reference' => $pending->reference, '--amount' => 1000, '--note' => 'x'])->assertFailed();
+
+        $this->assertDatabaseCount('payment_refunds', 0);
+        $this->assertDatabaseCount('wallet_entries', 0);
     }
 
     public function test_revoking_a_book_refund_touches_only_that_order(): void
@@ -139,7 +164,6 @@ final class PaymentSupportCommandTest extends TestCase
         $user->save();
         $current = VipPeriod::factory()->create(['user_id' => $user->id, 'starts_at' => now()->subDays(10), 'ends_at' => now()->addDays(20)]);
         $renewal = VipPeriod::factory()->create(['user_id' => $user->id, 'starts_at' => now()->addDays(20), 'ends_at' => now()->addDays(50)]);
-        PaymentTransaction::factory()->create(['matched_order_id' => $renewal->order_id, 'match_status' => 'matched', 'amount_vnd' => 69000]);
 
         $this->artisan('payments:refund', ['reference' => $renewal->order->reference, '--amount' => 69000, '--revoke-access' => true, '--note' => 'Renewal by mistake'])
             ->assertSuccessful();
@@ -155,7 +179,6 @@ final class PaymentSupportCommandTest extends TestCase
     private function paidBookOrder(): array
     {
         $order = PaymentOrder::factory()->paid()->create();
-        PaymentTransaction::factory()->create(['matched_order_id' => $order->id, 'match_status' => 'matched', 'amount_vnd' => $order->amount_vnd]);
 
         return [$order, BookOwnership::factory()->create(['user_id' => $order->user_id, 'book_id' => $order->book_id, 'order_id' => $order->id])];
     }

@@ -62,14 +62,18 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('/payments/vip-packages', [PaymentQuoteController::class, 'vipPackages'])
         ->name('payments.vip-packages');
     Route::get('/payments/orders', [PaymentOrderController::class, 'index'])->name('payments.orders.index');
-    Route::post('/payments/orders', [PaymentOrderController::class, 'store'])
-        ->middleware('throttle:10,1,payment-orders')->name('payments.orders.store');
+    Route::post('/payments/top-ups', [PaymentOrderController::class, 'topUp'])
+        ->middleware('throttle:10,1,payment-orders')->name('payments.top-ups.store');
+    Route::post('/payments/purchases', [PaymentOrderController::class, 'purchase'])
+        ->middleware('throttle:10,1,payment-orders')->name('payments.purchases.store');
     Route::get('/payments/orders/{reference}', [PaymentOrderController::class, 'show'])->name('payments.orders.show');
     // Shares the create bucket, so create-and-cancel loops are limited together.
     Route::post('/payments/orders/{reference}/cancel', [PaymentOrderController::class, 'cancel'])
         ->middleware('throttle:10,1,payment-orders')->name('payments.orders.cancel');
     Route::get('/me/library', [ReaderEntitlementController::class, 'library'])->name('me.library');
     Route::get('/me/membership', [ReaderEntitlementController::class, 'membership'])->name('me.membership');
+    Route::get('/me/wallet', [ReaderEntitlementController::class, 'wallet'])->name('me.wallet');
+    Route::get('/me/wallet/entries', [ReaderEntitlementController::class, 'walletEntries'])->name('me.wallet.entries');
     Route::get('/genres/{genre}/books', [GenreController::class, 'books'])->name('genres.books.index');
 
     foreach (['avatar', 'cover'] as $kind) {

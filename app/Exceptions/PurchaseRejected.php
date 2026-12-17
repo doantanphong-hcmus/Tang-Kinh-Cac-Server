@@ -46,4 +46,14 @@ final class PurchaseRejected extends RuntimeException implements ShouldntReport
     {
         return new self('TOO_MANY_PENDING_ORDERS', 429, 'You have too many unpaid orders. Pay or cancel one first.');
     }
+
+    public static function insufficientBalance(): self
+    {
+        return new self('INSUFFICIENT_BALANCE', 402, 'Your balance is too low. Top up first.');
+    }
+
+    public static function purchaseRequestReused(): self
+    {
+        return new self('PURCHASE_REQUEST_REUSED', 409, 'This request_id was already used for a different product.');
+    }
 }

@@ -8,12 +8,13 @@ use App\Models\BookOwnership;
 use App\Models\PaymentOrder;
 use App\Models\User;
 use App\Models\VipPeriod;
+use App\Models\WalletEntry;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Grants what an order bought. The caller holds the order lock inside a transaction
+ * Grants what an order bought: balance for a top-up, the book, or a VIP period. The caller holds the order lock inside a transaction
  * and marks the order paid in that same transaction.
  */
 final class FulfilPaymentOrder
@@ -23,6 +24,13 @@ final class FulfilPaymentOrder
      */
     public function handle(PaymentOrder $order): bool
     {
+        if ($order->product_type === 'top_up') {
+            // The partial unique index on wallet_entries.order_id stops a second credit for the same order.
+            WalletEntry::post(User::query()->lockForUpdate()->findOrFail($order->user_id), 'top_up', $order->amount_vnd, $order);
+
+            return true;
+        }
+
         if ($order->product_type === 'book') {
             try {
                 // Savepoint: the live-ownership unique index decides, and the outer transaction stays usable.

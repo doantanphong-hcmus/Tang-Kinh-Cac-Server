@@ -21,6 +21,7 @@ use Laravel\Sanctum\HasApiTokens;
  * @property Carbon $birth_date
  * @property UserRole $role
  * @property Carbon|null $vip_expires_at
+ * @property int $balance_vnd
  * @property string|null $avatar_path
  * @property string|null $cover_path
  */
@@ -100,6 +101,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'role' => UserRole::class,
             'vip_expires_at' => 'datetime',
+            'balance_vnd' => 'integer',
         ];
     }
 }

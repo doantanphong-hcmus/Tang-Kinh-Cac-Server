@@ -14,8 +14,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
 /**
- * One purchase attempt with its terms frozen at creation.
+ * One purchase attempt with its terms frozen at creation: a top-up paid by bank transfer, or a book or VIP package paid from the balance.
  *
+ * @property 'top_up'|'book'|'vip_package' $product_type
  * @property Carbon $expires_at
  * @property Carbon|null $paid_at
  * @property Carbon|null $cancelled_at
@@ -38,6 +39,7 @@ use Illuminate\Support\Carbon;
     'expires_at',
     'paid_at',
     'cancelled_at',
+    'purchase_request_id',
 ])]
 class PaymentOrder extends Model
 {
