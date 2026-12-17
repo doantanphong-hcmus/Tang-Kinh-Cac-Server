@@ -20,6 +20,7 @@ class DatabaseSeeder extends Seeder
             UserSeeder::class,
             CatalogSeeder::class,
             CommunityTopicSeeder::class,
+            CommunitySeeder::class,
             ImportedCatalogSeeder::class,
             MediaSeeder::class,
             LocalMediaSeeder::class,
