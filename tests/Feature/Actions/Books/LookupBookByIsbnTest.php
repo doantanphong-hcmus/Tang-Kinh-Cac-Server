@@ -6,6 +6,7 @@ namespace Tests\Feature\Actions\Books;
 
 use App\Actions\Books\LookupBookByIsbn;
 use App\Exceptions\IsbnLookupFailed;
+use Carbon\CarbonInterval;
 use Closure;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
@@ -56,6 +57,7 @@ final class LookupBookByIsbnTest extends TestCase
 
     public function test_a_recently_found_book_is_answered_from_memory_and_becomes_the_most_recent(): void
     {
+        Sleep::fake();
         $cached = self::found() + ['grounding' => ['search_suggestions_html' => null]];
         Cache::put('isbn-lookup:recent-results', [self::ISBN => $cached] + self::otherFoundBooks(9));
         $this->fakeProviders(self::answer(self::found()));
@@ -63,6 +65,7 @@ final class LookupBookByIsbnTest extends TestCase
         $this->assertSame($cached, $this->app->make(LookupBookByIsbn::class)->handle(self::ISBN));
 
         Http::assertNothingSent();
+        Sleep::assertSlept(fn (CarbonInterval $wait): bool => $wait->totalSeconds >= 17 && $wait->totalSeconds <= 23);
         $this->assertSame((string) self::ISBN, (string) array_key_last(Cache::get('isbn-lookup:recent-results')));
     }
 

@@ -64,7 +64,7 @@ The Android client wants to scan or type a book's ISBN and get a short Vietnames
 
 **Won't have (this release)**
 
-- DB tables, scan history, queues or jobs. (Revised 2026-12-16: the last 10 found books are cached, least recently used dropped first, so a repeat scan gives the same answer at once.)
+- DB tables, scan history, queues or jobs. (Revised 2026-12-16: the last 10 found books are cached, least recently used dropped first, so a repeat scan gives the same answer. Revised 2026-12-17: a cached answer still waits 17–23 s, like a real lookup, for the demo.)
 - Client-supplied prompt, model, query or sources.
 - Reading full web pages (only Tavily's snippets are used), Vertex AI, Google Search grounding, automatic retry or repair of a bad answer, or linking the result to our own catalog.
 

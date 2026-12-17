@@ -14,7 +14,7 @@ use JsonException;
 
 /**
  * Looks a book up by ISBN: Tavily search evidence, then a Gemini call with structured output, then validation.
- * The last 10 found books are kept (least recently used dropped first), so a repeat scan answers at once and the same way.
+ * The last 10 found books are kept (least recently used dropped first), so a repeat scan gives the same answer; it still waits 17–23 s, like a real lookup.
  * Only a Gemini overload (503) is retried and nothing is logged; every failure is an IsbnLookupFailed, never a fake not_found.
  */
 final class LookupBookByIsbn
@@ -45,8 +45,15 @@ final class LookupBookByIsbn
      */
     public function handle(string $normalizedIsbn): array
     {
-        /** @var array<string, mixed> $result */
-        $result = Cache::get(self::RECENT_RESULTS_KEY, [])[$normalizedIsbn] ?? $this->lookUp($normalizedIsbn);
+        /** @var array<string, mixed>|null $result */
+        $result = Cache::get(self::RECENT_RESULTS_KEY, [])[$normalizedIsbn] ?? null;
+
+        if ($result !== null) {
+            // Demo choice: a remembered book waits as long as a real lookup (16–23 s live), so a repeat scan looks the same.
+            Sleep::for(random_int(17, 23))->seconds();
+        }
+
+        $result ??= $this->lookUp($normalizedIsbn);
 
         // Only found books are kept: a not_found may be a one-off search miss that must not stick.
         if ($result['status'] === 'found') {
