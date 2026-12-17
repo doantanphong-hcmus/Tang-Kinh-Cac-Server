@@ -14,7 +14,7 @@ use RuntimeException;
 final class LocalMediaSeeder extends Seeder
 {
     private const EPUBS = [
-        ['truyen-kieu', 'epubs/truyen-kieu-v2.epub', 2],
+        ['truyen-kieu', 'epubs/truyen-kieu-v3.epub', 3],
         ['hong-lau-mong-tap-1', 'epubs/hong-lau-mong-tap-1.epub', 1],
         ['tam-quoc-dien-nghia', 'epubs/tam-quoc-dien-nghia.epub', 1],
         ['tay-du-ky', 'epubs/tay-du-ky.epub', 1],

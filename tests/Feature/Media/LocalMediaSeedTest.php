@@ -20,7 +20,7 @@ final class LocalMediaSeedTest extends TestCase
         Storage::fake('media');
         config()->set('seeding.demo_password_hash', null);
         $epubs = [
-            'truyen-kieu' => 'epubs/truyen-kieu-v2.epub',
+            'truyen-kieu' => 'epubs/truyen-kieu-v3.epub',
             'hong-lau-mong-tap-1' => 'epubs/hong-lau-mong-tap-1.epub',
             'tam-quoc-dien-nghia' => 'epubs/tam-quoc-dien-nghia.epub',
             'tay-du-ky' => 'epubs/tay-du-ky.epub',
