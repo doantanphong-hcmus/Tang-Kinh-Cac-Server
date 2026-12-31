@@ -22,7 +22,7 @@ final class UserResource extends JsonResource
             'id' => $this->id,
             'full_name' => $this->full_name,
             'username' => $this->username,
-            'birth_date' => $this->birth_date->toDateString(),
+            'birth_date' => $this->birth_date?->toDateString(),
             'phone_number' => $this->phone_number,
             'email' => $this->email,
             'role' => $this->role->value,

@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\URL;
 use Laravel\Sanctum\HasApiTokens;
 
 /**
- * @property Carbon $birth_date
+ * @property Carbon|null $birth_date
  * @property UserRole $role
  * @property Carbon|null $vip_expires_at
  * @property int $balance_vnd
@@ -68,6 +68,12 @@ class User extends Authenticatable
             ->where('book_id', $book->id)
             ->whereNull('revoked_at')
             ->exists();
+    }
+
+    /** @return HasMany<SocialAccount, $this> */
+    public function socialAccounts(): HasMany
+    {
+        return $this->hasMany(SocialAccount::class);
     }
 
     /** @return HasMany<VipPeriod, $this> */
