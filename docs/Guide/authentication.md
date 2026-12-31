@@ -147,6 +147,8 @@ Authorization: Bearer <access-token>
 
 The response contains the same user shape shown in the login response.
 
+There are three kinds of account. `role` is `reader` for members and `admin` for staff. Members are either standard or VIP, shown by `membership`. Admin accounts are reserved for a separate admin interface; registration always creates a `reader`.
+
 `membership` is `standard` or `vip`. Check this field to decide whether to offer a VIP content action. The server checks membership again when a client requests an EPUB or audiobook; the client-side check does not grant access. New accounts start as `standard`, and registration cannot assign VIP membership.
 
 ## Avatar and profile cover

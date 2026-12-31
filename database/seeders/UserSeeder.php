@@ -27,21 +27,6 @@ final class UserSeeder extends Seeder
         $reader->role = UserRole::Reader;
         $reader->save();
 
-        $admin = User::query()->updateOrCreate(
-            ['email' => 'admin@example.test'],
-            [
-                'full_name' => 'Development Administrator',
-                'username' => 'admin',
-                'username_normalized' => 'admin',
-                'birth_date' => '1990-01-01',
-                'phone_number' => '+84900000002',
-                'password' => 'password',
-            ],
-        );
-        $admin->email_verified_at = '2026-01-01 00:00:00';
-        $admin->role = UserRole::Admin;
-        $admin->save();
-
         $passwordHash = config('seeding.demo_password_hash');
         if (! app()->environment('local', 'testing') || ! is_string($passwordHash) || $passwordHash === '') {
             return;

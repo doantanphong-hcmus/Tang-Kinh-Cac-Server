@@ -29,12 +29,10 @@ final class DatabaseSeederTest extends TestCase
         $this->seed();
 
         $reader = User::query()->where('email', 'reader@example.test')->sole();
-        $admin = User::query()->where('email', 'admin@example.test')->sole();
 
         $this->assertSame(UserRole::Reader, $reader->role);
-        $this->assertSame(UserRole::Admin, $admin->role);
         $this->assertTrue(Hash::check('password', $reader->password));
-        $this->assertTrue(Hash::check('password', $admin->password));
+        $this->assertFalse(User::query()->where('role', UserRole::Admin)->exists());
 
         $this->assertFalse($reader->hasActiveVip());
 

@@ -75,7 +75,8 @@ The development seeder creates these local-only accounts:
 | Role | Email | Password |
 | --- | --- | --- |
 | Reader | `reader@example.test` | `password` |
-| Administrator | `admin@example.test` | `password` |
+
+No administrator account is seeded.
 
 These credentials are intentionally simple and must never be used outside local development.
 
