@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Catalog;
 
+use App\AudioVoice;
 use App\Models\Book;
 use App\Models\BookFile;
 use App\Models\User;
@@ -56,6 +57,7 @@ final class AudioTrackTest extends TestCase
             ->assertJsonCount(2, 'data')
             ->assertJsonPath('data.0.id', $firstTrack->id)
             ->assertJsonPath('data.0.title', 'Phần 1')
+            ->assertJsonPath('data.0.voice', null)
             ->assertJsonPath('data.0.sort_order', 1)
             ->assertJsonPath('data.0.duration_seconds', 1_240)
             ->assertJsonPath('data.0.mime_type', 'audio/mpeg')
@@ -77,6 +79,61 @@ final class AudioTrackTest extends TestCase
             $this->assertTrue(URL::hasValidSignature(Request::create($streamUrl)));
             $this->assertStringContainsString("/api/v1/audio-tracks/{$trackData['id']}/stream", $streamUrl);
         }
+    }
+
+    public function test_returns_only_the_default_voice_when_no_voice_is_requested(): void
+    {
+        $book = Book::factory()->published()->create();
+        $northMale = BookFile::factory()->voice(AudioVoice::NorthMale)->for($book)->create(['sort_order' => 1]);
+        BookFile::factory()->voice(AudioVoice::SouthFemale)->for($book)->create(['sort_order' => 1]);
+        BookFile::factory()->audio()->for($book)->create(['sort_order' => 1]);
+        $this->authenticate();
+
+        $this->getJson("/api/v1/books/{$book->id}/audio-tracks")
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $northMale->id)
+            ->assertJsonPath('data.0.voice', 'north_male');
+    }
+
+    public function test_returns_the_requested_voice_in_playback_order(): void
+    {
+        $book = Book::factory()->published()->create();
+        BookFile::factory()->voice(AudioVoice::NorthFemale)->for($book)->create(['sort_order' => 1]);
+        $second = BookFile::factory()->voice(AudioVoice::CentralMale)->for($book)->create(['sort_order' => 2]);
+        $first = BookFile::factory()->voice(AudioVoice::CentralMale)->for($book)->create(['sort_order' => 1]);
+        $this->authenticate();
+
+        $this->getJson("/api/v1/books/{$book->id}/audio-tracks?voice=central_male")
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.id', $first->id)
+            ->assertJsonPath('data.1.id', $second->id)
+            ->assertJsonPath('data.1.voice', 'central_male');
+    }
+
+    public function test_returns_404_when_the_book_lacks_the_requested_voice(): void
+    {
+        $book = Book::factory()->published()->create();
+        BookFile::factory()->voice(AudioVoice::NorthFemale)->for($book)->create();
+        BookFile::factory()->voice(AudioVoice::SouthMale)->inactive()->for($book)->create();
+        $this->authenticate();
+
+        $this->getJson("/api/v1/books/{$book->id}/audio-tracks?voice=south_male")
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'AUDIOBOOK_NOT_FOUND');
+    }
+
+    public function test_rejects_an_unknown_voice(): void
+    {
+        $book = Book::factory()->published()->create();
+        BookFile::factory()->audio()->for($book)->create();
+        $this->authenticate();
+
+        $this->getJson("/api/v1/books/{$book->id}/audio-tracks?voice=west_male")
+            ->assertUnprocessable()
+            ->assertJsonPath('error.code', 'VALIDATION_ERROR')
+            ->assertJsonStructure(['error' => ['fields' => ['voice']]]);
     }
 
     public function test_returns_403_for_vip_audiobook_tracks(): void

@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1;
 
 use App\Actions\Media\EnsureBookAccess;
+use App\AudioVoice;
 use App\BookFileType;
 use App\Exceptions\AudiobookNotFound;
 use App\Exceptions\BookNotFound;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\AudiobookDescriptorResource;
 use App\Models\Book;
-use Illuminate\Database\Eloquent\Builder;
+use App\Models\BookFile;
 use Illuminate\Http\Request;
 
 final class AudiobookDescriptorController extends Controller
@@ -22,27 +23,27 @@ final class AudiobookDescriptorController extends Controller
 
         $ensureBookAccess->forUser($bookModel, $request->user());
 
-        if ($bookModel->active_audio_track_count === 0) {
+        $tracks = $bookModel->files()
+            ->where('type', BookFileType::Audio->value)
+            ->where('is_active', true)
+            ->get(['voice', 'duration_seconds']);
+
+        if ($tracks->isEmpty()) {
             throw new AudiobookNotFound;
         }
 
-        return new AudiobookDescriptorResource($bookModel);
+        $tracksByVoice = $tracks->toBase()->groupBy(fn (BookFile $track): string => $track->voice->value ?? '');
+
+        return new AudiobookDescriptorResource(
+            resource: $bookModel,
+            tracksByVoice: $tracksByVoice,
+            defaultVoice: AudioVoice::firstAvailable($tracks->pluck('voice')),
+        );
     }
 
     private function findPublishedBook(string $book): Book
     {
-        $query = Book::query()
-            ->visibleToReaders()
-            ->withCount([
-                'files as active_audio_track_count' => fn (Builder $files): Builder => $files
-                    ->where('type', BookFileType::Audio->value)
-                    ->where('is_active', true),
-            ])
-            ->withSum([
-                'files as active_audio_total_duration_seconds' => fn (Builder $files): Builder => $files
-                    ->where('type', BookFileType::Audio->value)
-                    ->where('is_active', true),
-            ], 'duration_seconds');
+        $query = Book::query()->visibleToReaders();
 
         if (ctype_digit($book)) {
             $query->whereKey((int) $book);

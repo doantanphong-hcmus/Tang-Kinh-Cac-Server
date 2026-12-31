@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Catalog;
 
+use App\AudioVoice;
 use App\Models\Book;
 use App\Models\BookFile;
 use App\Models\User;
@@ -57,7 +58,30 @@ final class AudiobookDescriptorTest extends TestCase
                     'total_duration_seconds' => 2_000,
                     'track_count' => 2,
                     'available' => true,
+                    'default_voice' => null,
+                    'voices' => [],
                 ],
+            ]);
+    }
+
+    public function test_lists_voices_in_preference_order_and_summarizes_the_default_voice(): void
+    {
+        $book = Book::factory()->published()->create();
+        BookFile::factory()->voice(AudioVoice::SouthMale)->for($book)->create(['duration_seconds' => 300, 'sort_order' => 1]);
+        BookFile::factory()->voice(AudioVoice::CentralFemale)->for($book)->create(['duration_seconds' => 100, 'sort_order' => 1]);
+        BookFile::factory()->voice(AudioVoice::CentralFemale)->for($book)->create(['duration_seconds' => 200, 'sort_order' => 2]);
+        BookFile::factory()->voice(AudioVoice::NorthFemale)->inactive()->for($book)->create();
+        BookFile::factory()->audio()->for($book)->create(['duration_seconds' => 999]);
+        $this->authenticate();
+
+        $this->getJson("/api/v1/books/{$book->id}/audiobook")
+            ->assertOk()
+            ->assertJsonPath('data.default_voice', 'central_female')
+            ->assertJsonPath('data.track_count', 2)
+            ->assertJsonPath('data.total_duration_seconds', 300)
+            ->assertJsonPath('data.voices', [
+                ['voice' => 'central_female', 'region' => 'central', 'gender' => 'female', 'track_count' => 2, 'total_duration_seconds' => 300],
+                ['voice' => 'south_male', 'region' => 'south', 'gender' => 'male', 'track_count' => 1, 'total_duration_seconds' => 300],
             ]);
     }
 

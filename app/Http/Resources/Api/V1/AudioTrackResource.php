@@ -30,6 +30,7 @@ final class AudioTrackResource extends JsonResource
         return [
             'id' => $this->id,
             'title' => $this->title,
+            'voice' => $this->voice?->value,
             'sort_order' => $this->sort_order,
             'duration_seconds' => $this->duration_seconds,
             'mime_type' => $this->mime_type,

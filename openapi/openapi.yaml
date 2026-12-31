@@ -1043,6 +1043,18 @@ paths:
                   total_duration_seconds: 7200
                   track_count: 6
                   available: true
+                  default_voice: north_female
+                  voices:
+                    - voice: north_female
+                      region: north
+                      gender: female
+                      track_count: 6
+                      total_duration_seconds: 7200
+                    - voice: central_male
+                      region: central
+                      gender: male
+                      track_count: 6
+                      total_duration_seconds: 7350
         '401':
           description: The access token is missing, invalid, or revoked.
           headers:
@@ -1100,9 +1112,9 @@ paths:
       summary: List authorized audiobook tracks
       operationId: listAudioTracks
       description: >-
-        Returns active tracks in ascending playback order. Each stream_url is an opaque absolute URL shared by
-        Media3/OkHttp without modification; request this operation again when expires_at passes or streaming returns
-        403 INVALID_MEDIA_SIGNATURE.
+        Returns the active tracks of one voice in ascending playback order. Each stream_url is an opaque absolute URL
+        shared by Media3/OkHttp without modification; request this operation again when expires_at passes or streaming
+        returns 403 INVALID_MEDIA_SIGNATURE.
       security:
         - bearerAuth: []
       parameters:
@@ -1112,6 +1124,14 @@ paths:
           description: Numeric book identifier or unique slug.
           schema:
             type: string
+        - name: voice
+          in: query
+          required: false
+          description: >-
+            Voice to play. Omit it to get the book's default_voice from the audiobook descriptor; when that is null,
+            the human recording is returned.
+          schema:
+            $ref: '#/components/schemas/AudioVoice'
       responses:
         '200':
           description: Active audio tracks in playback order with short-lived signed stream URLs.
@@ -1126,6 +1146,7 @@ paths:
                 data:
                   - id: 21
                     title: Chapter 1
+                    voice: north_female
                     sort_order: 1
                     duration_seconds: 1240
                     mime_type: audio/mpeg
@@ -1162,7 +1183,7 @@ paths:
                   message: Your account cannot access this content.
                   request_id: 01JD0EXAMPLE00000000000000
         '404':
-          description: The book is unavailable or has no active audio tracks.
+          description: The book is unavailable or has no active audio tracks in the requested voice.
           headers:
             X-Request-ID:
               $ref: '#/components/headers/RequestId'
@@ -1183,6 +1204,23 @@ paths:
                       code: AUDIOBOOK_NOT_FOUND
                       message: No audiobook is available for this book.
                       request_id: 01JD0EXAMPLE00000000000000
+        '422':
+          description: The voice is not one of the supported values.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: The request contains invalid fields.
+                  fields:
+                    voice:
+                      - The selected voice is invalid.
+                  request_id: 01JD0EXAMPLE00000000000000
   /media/{file}/download:
     get:
       tags:
@@ -3104,6 +3142,8 @@ components:
         - total_duration_seconds
         - track_count
         - available
+        - default_voice
+        - voices
       properties:
         book_id:
           type: integer
@@ -3117,11 +3157,50 @@ components:
         total_duration_seconds:
           type: integer
           minimum: 0
+          description: Total length of the default voice's tracks.
         track_count:
           type: integer
           minimum: 1
+          description: Number of tracks in the default voice.
         available:
           type: boolean
+        default_voice:
+          allOf:
+            - $ref: '#/components/schemas/AudioVoice'
+          nullable: true
+          description: >-
+            Voice returned by the track list when no voice is requested: the first available of north_female,
+            north_male, central_female, central_male, south_female, south_male. Null when only a human recording exists.
+        voices:
+          type: array
+          description: Synthesized voices this book has, in the order above. Empty for a human recording only.
+          items:
+            type: object
+            required:
+              - voice
+              - region
+              - gender
+              - track_count
+              - total_duration_seconds
+            properties:
+              voice:
+                $ref: '#/components/schemas/AudioVoice'
+              region:
+                type: string
+                enum: [north, central, south]
+              gender:
+                type: string
+                enum: [male, female]
+              track_count:
+                type: integer
+                minimum: 1
+              total_duration_seconds:
+                type: integer
+                minimum: 0
+    AudioVoice:
+      type: string
+      enum: [north_female, north_male, central_female, central_male, south_female, south_male]
+      description: Synthesized Vietnamese voice, named region_gender (Bắc/Trung/Nam, nữ/nam).
     AudioTrackCollectionResponse:
       type: object
       required:
@@ -3136,6 +3215,7 @@ components:
       required:
         - id
         - title
+        - voice
         - sort_order
         - duration_seconds
         - mime_type
@@ -3149,6 +3229,11 @@ components:
           format: int64
         title:
           type: string
+        voice:
+          allOf:
+            - $ref: '#/components/schemas/AudioVoice'
+          nullable: true
+          description: Null for a human recording.
         sort_order:
           type: integer
           minimum: 0
