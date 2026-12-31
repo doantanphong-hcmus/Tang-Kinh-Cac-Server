@@ -25,6 +25,7 @@ use App\Http\Controllers\Api\V1\ProfileImageController;
 use App\Http\Controllers\Api\V1\ReaderEntitlementController;
 use App\Http\Controllers\Api\V1\RegisterController;
 use App\Http\Controllers\Api\V1\SepayWebhookController;
+use App\Http\Controllers\Api\V1\SocialLoginController;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Route;
 
@@ -41,6 +42,10 @@ Route::post('/auth/register', RegisterController::class)
 Route::post('/auth/login', LoginController::class)
     ->middleware('throttle:login')
     ->name('auth.login');
+
+Route::post('/auth/social/{provider}', SocialLoginController::class)
+    ->middleware('throttle:login')
+    ->name('auth.social');
 
 // Server-to-server: authenticated by the SePay API key inside the request, not Sanctum.
 Route::post('/payments/sepay/webhook', SepayWebhookController::class)->name('payments.sepay.webhook');

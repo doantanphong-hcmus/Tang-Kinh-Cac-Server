@@ -13,6 +13,7 @@ use App\Exceptions\IsbnLookupFailed;
 use App\Exceptions\PurchaseRejected;
 use App\Exceptions\RangeNotSatisfiable;
 use App\Exceptions\RegistrationConflict;
+use App\Exceptions\SocialLoginFailed;
 use App\Http\Middleware\PrepareApiRequest;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\JsonResponse;
@@ -66,7 +67,7 @@ final class ApiErrorResponse
             return self::make($request, $exception->apiCode, $exception->getMessage(), 409);
         }
 
-        if ($exception instanceof PurchaseRejected || $exception instanceof IsbnLookupFailed) {
+        if ($exception instanceof PurchaseRejected || $exception instanceof IsbnLookupFailed || $exception instanceof SocialLoginFailed) {
             return self::make($request, $exception->apiCode, $exception->getMessage(), $exception->status);
         }
 
