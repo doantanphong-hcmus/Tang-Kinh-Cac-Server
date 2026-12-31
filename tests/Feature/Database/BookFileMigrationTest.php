@@ -62,6 +62,18 @@ final class BookFileMigrationTest extends TestCase
         DB::table('book_files')->insert($attributes);
     }
 
+    public function test_database_rejects_unknown_audio_voices(): void
+    {
+        $attributes = BookFile::factory()->audio()->raw([
+            'book_id' => Book::factory()->create()->id,
+            'voice' => 'west_male',
+        ]);
+
+        $this->expectException(QueryException::class);
+
+        DB::table('book_files')->insert($attributes);
+    }
+
     public function test_database_restricts_deleting_a_book_with_attached_files(): void
     {
         $file = BookFile::factory()->create();
@@ -78,6 +90,7 @@ final class BookFileMigrationTest extends TestCase
     {
         return [
             'wrong EPUB MIME type' => [['mime_type' => 'application/pdf']],
+            'voice on an EPUB' => [['voice' => 'north_female']],
             'malformed checksum' => [['checksum_sha256' => str_repeat('A', 64)]],
             'empty file' => [['size' => 0]],
             'zero version' => [['version' => 0]],

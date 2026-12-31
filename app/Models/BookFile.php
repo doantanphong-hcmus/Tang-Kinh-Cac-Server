@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\AudioVoice;
 use App\BookFileType;
 use Database\Factories\BookFileFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -12,7 +13,10 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** @property BookFileType $type */
+/**
+ * @property BookFileType $type
+ * @property AudioVoice|null $voice
+ */
 #[Fillable([
     'book_id',
     'type',
@@ -27,6 +31,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'sort_order',
     'duration_seconds',
     'is_active',
+    'voice',
 ])]
 #[Hidden(['storage_disk', 'storage_path'])]
 class BookFile extends Model
@@ -54,6 +59,7 @@ class BookFile extends Model
             'sort_order' => 'integer',
             'type' => BookFileType::class,
             'version' => 'integer',
+            'voice' => AudioVoice::class,
         ];
     }
 }

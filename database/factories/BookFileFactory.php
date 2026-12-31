@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Factories;
 
+use App\AudioVoice;
 use App\BookFileType;
 use App\Models\Book;
 use App\Models\BookFile;
@@ -56,6 +57,13 @@ class BookFileFactory extends Factory
                 'duration_seconds' => 1_240,
             ];
         });
+    }
+
+    public function voice(AudioVoice $voice): static
+    {
+        return $this->audio()->state(fn (): array => [
+            'voice' => $voice,
+        ]);
     }
 
     public function inactive(): static
