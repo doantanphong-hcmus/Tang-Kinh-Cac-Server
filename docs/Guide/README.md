@@ -9,7 +9,7 @@ The API currently provides:
 - Book discovery, search, filtering, sorting, and pagination.
 - Author, genre, and detailed book metadata.
 - Authorized EPUB discovery and download.
-- Audiobook discovery, ordered track listings, and seekable audio streaming.
+- Audiobook discovery in up to six regional narration voices (north, central, south; female and male), ordered track listings, and seekable audio streaming.
 - An in-app balance: fixed-amount top-ups by bank transfer (VietQR), instant book and VIP purchases from the balance, a balance history, a library of owned books, and VIP history.
 - A reader community: posts with images, threaded comments, reactions, follows, search, topics, and in-app notifications.
 - ISBN lookup: a cited Vietnamese profile of any book (metadata, introduction, reviews, praise, criticism) from public web sources.
@@ -45,8 +45,8 @@ The machine-readable contract is also available as [OpenAPI 3.0](../../openapi/o
 | `GET` | `/genres/{genre}/books` | Bearer token | List published books in a genre |
 | `POST` | `/books/isbn-lookup` | Bearer token | Look up any book by ISBN; see [ISBN lookup](isbn-lookup.md) |
 | `GET` | `/books/{book}/epub` | Bearer token | Get an EPUB descriptor and signed URL |
-| `GET` | `/books/{book}/audiobook` | Bearer token | Get an audiobook summary |
-| `GET` | `/books/{book}/audio-tracks` | Bearer token | Get ordered tracks and signed URLs |
+| `GET` | `/books/{book}/audiobook` | Bearer token | Get an audiobook summary and its available voices |
+| `GET` | `/books/{book}/audio-tracks` | Bearer token | Get one voice's ordered tracks and signed URLs (`?voice=`) |
 | `GET` | `/media/{file}/download` | Signed URL | Download EPUB content |
 | `GET` | `/audio-tracks/{track}/stream` | Signed URL | Stream audio with byte-range support |
 | Various | `/payments/...` | Bearer token | Quotes, top-ups, purchases from the balance, order polling, and cancellation; see [Payments](payments.md) |

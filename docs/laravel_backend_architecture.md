@@ -129,11 +129,13 @@ available offline.
 
 ```http
 GET /api/v1/books/{bookId}/audiobook
-GET /api/v1/books/{bookId}/audio-tracks
+GET /api/v1/books/{bookId}/audio-tracks?voice={voice}
 GET /api/v1/audio-tracks/{trackId}/stream
 ```
 
-Track metadata includes its order, title, duration, size, checksum, and authorized media URL. The initial gateway
+The descriptor lists the narration voices the book has (`voices`, up to six: north/central/south × female/male) and
+its `default_voice`; the optional `voice` parameter selects which voice's tracks are returned. Track metadata includes
+its voice, order, title, duration, size, checksum, and authorized media URL. The initial gateway
 does not define playback state or synchronization; those behaviors will be added when the player is implemented.
 
 ## Expected Authentication Flow

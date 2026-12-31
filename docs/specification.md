@@ -547,12 +547,21 @@ Authorization: Bearer <token>
 Return the book identifier, title, cover URL, total duration, track count, and availability. Missing audiobook
 content returns `404 AUDIOBOOK_NOT_FOUND`.
 
+An audiobook may be narrated in up to six generated voices: `north_female`, `north_male`, `central_female`,
+`central_male`, `south_female`, `south_male`. The descriptor also returns `voices` (the voices the book has, in that
+order, each with `voice`, `region`, `gender`, `track_count`, and `total_duration_seconds`) and `default_voice` (the
+first of them). The top-level duration and track count describe the default voice. A book with only a human
+recording returns `"default_voice": null` and `"voices": []`.
+
 ### 13.2 Audio Tracks
 
 ```http
-GET /api/v1/books/{book}/audio-tracks
+GET /api/v1/books/{book}/audio-tracks?voice=north_female
 Authorization: Bearer <token>
 ```
+
+`voice` is optional; without it the tracks of `default_voice` are returned. An unknown voice returns
+`422 VALIDATION_ERROR`, and a voice the book lacks returns `404 AUDIOBOOK_NOT_FOUND`.
 
 Tracks must be ordered by `sort_order` ascending. Each track includes:
 
@@ -560,6 +569,7 @@ Tracks must be ordered by `sort_order` ascending. Each track includes:
 {
   "id": 21,
   "title": "Chapter 1",
+  "voice": "north_female",
   "sort_order": 1,
   "duration_seconds": 1240,
   "mime_type": "audio/mpeg",
@@ -840,7 +850,7 @@ BookContentGateway
 
 AudiobookGateway
   getAudiobook
-  getAudioTracks
+  getAudioTracks(voice?)
 ```
 
 The `BookCatalogGateway` transport mapping is:
@@ -876,8 +886,13 @@ The `AudiobookGateway` transport mapping is:
 | Gateway method | HTTP operation | Success DTO |
 | --- | --- | --- |
 | `getAudiobook` | `GET /api/v1/books/{book}/audiobook` | `AudiobookDescriptorResponse` |
-| `getAudioTracks` | `GET /api/v1/books/{book}/audio-tracks` | `AudioTrackCollectionResponse` |
+| `getAudioTracks` | `GET /api/v1/books/{book}/audio-tracks[?voice=...]` | `AudioTrackCollectionResponse` |
 | Stream URL from a track | `GET /api/v1/audio-tracks/{track}/stream?...` | Streamed audio bytes |
+
+The voice picker is built from the descriptor's `voices`: show one entry per item, labelled from `region` and
+`gender` (for example "Giọng Bắc – Nữ"), preselect `default_voice`, and pass the chosen `voice` to
+`getAudioTracks`. When `voices` is empty, hide the picker and call `getAudioTracks` without `voice`. Switching voice
+replaces the whole playlist; track IDs differ between voices, so playback position is kept by `sort_order`, not ID.
 
 Android must treat `stream_url` as an opaque, short-lived, absolute Media3 URI. Media3's OkHttp data source sends
 single open-ended byte ranges such as `Range: bytes=65536-` with `Accept-Encoding: identity`; the server returns exact

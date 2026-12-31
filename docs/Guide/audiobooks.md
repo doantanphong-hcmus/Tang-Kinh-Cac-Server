@@ -23,19 +23,41 @@ Successful response:
     "cover_url": null,
     "total_duration_seconds": 2000,
     "track_count": 2,
-    "available": true
+    "available": true,
+    "default_voice": "north_female",
+    "voices": [
+      {"voice": "north_female", "region": "north", "gender": "female", "track_count": 2, "total_duration_seconds": 2000},
+      {"voice": "south_male", "region": "south", "gender": "male", "track_count": 2, "total_duration_seconds": 2100}
+    ]
   }
 }
 ```
 
 `cover_url` is nullable. Clients should provide an appropriate placeholder when it is `null`.
 
+### Voices
+
+An audiobook can be narrated in up to six generated voices, one per region and gender:
+
+| `voice` | Region | Gender |
+| --- | --- | --- |
+| `north_female` | north | female |
+| `north_male` | north | male |
+| `central_female` | central | female |
+| `central_male` | central | male |
+| `south_female` | south | female |
+| `south_male` | south | male |
+
+`voices` lists only the voices the book has, in the order above. `default_voice` is the first of them, and `total_duration_seconds` and `track_count` describe that voice. A book with only a human recording returns `"default_voice": null` and `"voices": []`; its tracks are played as before. Display names such as "Giọng Bắc – Nữ" are chosen by the client from `region` and `gender`.
+
 ## Get audio tracks
 
 ```http
-GET /api/v1/books/{book}/audio-tracks
+GET /api/v1/books/{book}/audio-tracks?voice=south_male
 Authorization: Bearer <access-token>
 ```
+
+`voice` is optional. Without it, the tracks of `default_voice` are returned. An unknown value returns `422 VALIDATION_ERROR`; a voice the book does not have returns `404 AUDIOBOOK_NOT_FOUND`.
 
 Successful response:
 
@@ -45,6 +67,7 @@ Successful response:
     {
       "id": 21,
       "title": "Chapter 1",
+      "voice": "south_male",
       "sort_order": 1,
       "duration_seconds": 1240,
       "mime_type": "audio/mpeg",
@@ -129,6 +152,8 @@ When `expires_at` has passed or a stream returns `403 INVALID_MEDIA_SIGNATURE`, 
 | Book is VIP and the account is VIP, with active audio tracks | `200` descriptor or track list |
 | Book is missing or not published | `404 BOOK_NOT_FOUND` |
 | No active audio tracks are available | `404 AUDIOBOOK_NOT_FOUND` |
+| The book has no active tracks in the requested `voice` | `404 AUDIOBOOK_NOT_FOUND` |
+| `voice` is not one of the six values | `422 VALIDATION_ERROR` |
 | Signed URL is missing, changed, or expired | `403 INVALID_MEDIA_SIGNATURE` |
 | Byte range cannot be satisfied | `416 RANGE_NOT_SATISFIABLE` |
 

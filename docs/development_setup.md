@@ -92,6 +92,7 @@ For a physical device, use the Windows host's LAN address, keep the device on th
 
 - EPUB and audio binaries use the private `media` disk at `storage/app/private/media/`.
 - Seeded fixtures are written under `epubs/` and `audio/` inside that directory.
+- Generated TTS voices live under `audio/tts/<voice>/`, listed in `audio/tts/manifest.json` (`{"book": "<slug>", "tracks": [{"voice", "sort_order", "path", "duration_seconds"}]}`). `php artisan db:seed --class=LocalMediaSeeder` registers every listed track and deactivates the human recording; its files are kept.
 - Media is delivered only through short-lived signed API URLs; storage paths are never public API fields.
 - `php artisan storage:link` exposes only `storage/app/public/` as `public/storage`. It does not expose private media.
 - The PHP process must be able to write to `storage/` and `bootstrap/cache/`.
