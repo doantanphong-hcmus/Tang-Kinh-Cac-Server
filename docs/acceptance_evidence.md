@@ -100,7 +100,7 @@ The payment audit was run on 2026-12-06 on Windows against the dedicated `tang_k
 - `migrate:fresh --seed` ran from an empty database, and the seeders created 2 users, 12 books, and 20 media records.
 - The full suite passed with 352 tests. Pint, PHPStan, Composer platform checks, and `git diff --check` passed.
 
-### Open findings
+### Findings
 
-- **High, dependency:** `composer audit --locked` reported 19 advisories published on 2026-12-03 and 2026-12-04. They affect `laravel/framework` v13.42.0 (one high, numeric validation resource exhaustion; fixed in v13.44.1) and `symfony/http-kernel`, `symfony/mailer`, and `symfony/routing` v8.1.10–v8.1.11 (fixed in v8.1.12). The fix is a patch update inside the existing `composer.json` constraints, which needs owner approval before it is applied. This finding blocks PAY21 sign-off until it is closed.
+- **High, dependency (closed):** `composer audit --locked` first reported 19 advisories published on 2026-12-03 and 2026-12-04, including one high in `laravel/framework` v13.42.0. With owner approval, `composer update laravel/framework "symfony/*" --with-dependencies` moved Laravel to v13.45.0 and Symfony to v8.2.0 inside the existing `composer.json` constraints. After the update, the audit reported no advisories, and the full suite (352 tests) and PHPStan passed again.
 - **Low, tooling:** The standalone YAML lint of `openapi.yaml` stops at its default limit of 128 aliases. The contract test parses the same file with a higher limit and passes. This predates the payment work.
