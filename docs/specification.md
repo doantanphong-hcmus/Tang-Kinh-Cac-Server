@@ -372,6 +372,29 @@ Success response:
 
 Invalid credentials return `401 INVALID_CREDENTIALS`. The response must not indicate whether the email exists.
 
+### 10.3.1 Google and Facebook Sign-In
+
+```http
+POST /api/v1/auth/social/{google|facebook}
+```
+
+Request: `{"token": "<provider token>", "device_name": "Pixel 9"}`. Android obtains a Google **ID token** (requested
+with the server's Web client ID as `serverClientId`) or a Facebook **user access token** from the provider SDK.
+
+Behavior:
+
+- Verify the token with the provider: for Google, `aud` must be `GOOGLE_CLIENT_ID` and `iss` must be Google; for
+  Facebook, `debug_token` must report it valid for `FACEBOOK_APP_ID`. The app secret stays on the server.
+- There is no separate registration: the first sign-in creates a `reader` account with no password, birth date, or
+  phone number, and a generated username. Later sign-ins return the same account.
+- A Google account whose email is verified and matches an existing account signs into that account and links to it.
+- A Facebook account is never joined by email. It always has its own account, whose `email` is `null`.
+- Return the same `200` response as login. An invalid, expired, or foreign token returns `401 INVALID_SOCIAL_TOKEN`;
+  an unreachable or unconfigured provider returns `503 SOCIAL_PROVIDER_UNAVAILABLE`; an unknown provider returns `404`.
+
+Accounts created this way have `null` `birth_date` and `phone_number`, and Facebook accounts a `null` `email`, in
+every user resource. Password login does not work for an account without a password.
+
 ### 10.4 Current User
 
 ```http
@@ -836,6 +859,7 @@ The final server contract must be sufficient for these Android boundaries:
 AuthGateway
   register
   login
+  loginWithSocial(provider, token)
   logout
   getCurrentUser
 

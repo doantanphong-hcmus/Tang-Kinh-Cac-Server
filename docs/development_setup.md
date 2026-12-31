@@ -59,6 +59,8 @@ Review these environment values before migrating:
 | `DB_USERNAME` | `tang_kinh_cac` | Non-superuser PostgreSQL role. |
 | `DB_PASSWORD` | Local role password | Keep it only in ignored environment files. |
 | `MEDIA_SIGNED_URL_TTL_MINUTES` | `5` | Lifetime of signed EPUB and audio URLs. |
+| `GOOGLE_CLIENT_ID` | Web application OAuth client ID | Google sign-in; empty turns it off. |
+| `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` | Facebook app values | Facebook sign-in; empty turns it off. Keep the secret only in ignored environment files. |
 
 `.env.testing` must use `tang_kinh_cac_test`, never the development or production database.
 

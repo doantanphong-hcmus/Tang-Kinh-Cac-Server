@@ -123,6 +123,43 @@ The plain-text token is returned only when it is issued. Store it in platform-pr
 
 Invalid credentials return the same `401 INVALID_CREDENTIALS` response whether the email is unknown or the password is incorrect.
 
+## Sign in with Google or Facebook
+
+```http
+POST /api/v1/auth/social/{provider}
+```
+
+`provider` is `google` or `facebook`. Request:
+
+```json
+{
+  "token": "<provider token>",
+  "device_name": "Pixel 9"
+}
+```
+
+| Provider | `token` |
+| --- | --- |
+| `google` | The **ID token** from Sign in with Google. Request it with the service's Web client ID as `serverClientId`. |
+| `facebook` | The user **access token** from Facebook Login, with the `public_profile` and `email` permissions. |
+
+The response is the same `200 OK` token response as [Log in](#log-in). There is no separate registration step:
+
+- The first sign-in creates a `reader` account without a password. Later sign-ins return the same account.
+- A Google account whose email is verified signs into the existing account with that email, if there is one.
+- A Facebook account always has its own account, even if its email matches another account. Its `email` is `null`.
+
+Accounts created this way return `null` for `birth_date` and `phone_number`, and Facebook accounts also for `email`. Handle these fields as optional. Such an account cannot use password login.
+
+Your app keeps only the public Google client ID and Facebook App ID. The Facebook App Secret belongs to the service and must never be shipped in the app.
+
+| Situation | Response |
+| --- | --- |
+| Token is invalid, expired, or issued to another app | `401 INVALID_SOCIAL_TOKEN` |
+| Provider is unknown | `404 NOT_FOUND` |
+| `token` or `device_name` is missing | `422 VALIDATION_ERROR` |
+| The provider cannot be reached, or its sign-in is not enabled | `503 SOCIAL_PROVIDER_UNAVAILABLE` |
+
 ## Send the token
 
 ```http
@@ -170,4 +207,4 @@ After logout, delete the local token even if the client does not plan to make an
 
 ## Rate limiting
 
-Registration and login are rate-limited. A limited request returns `429 TOO_MANY_REQUESTS`. Clients should stop immediate retries, honor the `Retry-After` header when present, and let the user try again later.
+Registration, login, and Google or Facebook sign-in are rate-limited. A limited request returns `429 TOO_MANY_REQUESTS`. Clients should stop immediate retries, honor the `Retry-After` header when present, and let the user try again later.

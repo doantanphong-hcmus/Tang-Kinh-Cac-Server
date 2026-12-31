@@ -4,7 +4,7 @@ This guide explains the services exposed by the Tang Kinh Cac API and how a clie
 
 The API currently provides:
 
-- Reader account registration and token-based authentication.
+- Reader account registration, token-based authentication, and sign-in with Google or Facebook.
 - Avatar and profile cover upload, with stable public image links.
 - Book discovery, search, filtering, sorting, and pagination.
 - Author, genre, and detailed book metadata.
@@ -37,6 +37,7 @@ The machine-readable contract is also available as [OpenAPI 3.0](../../openapi/o
 | `GET` | `/health` | Public | Check service availability |
 | `POST` | `/auth/register` | Public | Register a reader account |
 | `POST` | `/auth/login` | Public | Issue a bearer token |
+| `POST` | `/auth/social/{provider}` | Public | Sign in with Google or Facebook and issue a bearer token |
 | `GET` | `/auth/me` | Bearer token | Get the current user |
 | `POST` | `/auth/logout` | Bearer token | Revoke the current token |
 | `GET` | `/books` | Bearer token | Search and list published books |

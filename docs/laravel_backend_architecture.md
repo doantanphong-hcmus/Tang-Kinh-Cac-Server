@@ -90,9 +90,13 @@ new operations only when their requirements exist.
 ```http
 POST /api/v1/auth/register
 POST /api/v1/auth/login
+POST /api/v1/auth/social/{google|facebook}
 POST /api/v1/auth/logout
 GET  /api/v1/auth/me
 ```
+
+Google and Facebook sign-in send the provider SDK's token to Laravel, which verifies it with the provider and issues
+the same Sanctum token as password login. Laravel, not Android, decides which account the identity signs into.
 
 The gateway returns application-level authentication results. Laravel exceptions, raw HTTP responses, and
 bearer-token details must not escape into the UI layer.
