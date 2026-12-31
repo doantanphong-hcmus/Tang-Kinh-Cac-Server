@@ -21,7 +21,7 @@ final class GenreResource extends JsonResource
         return [
             'id' => $this->id,
             'slug' => $this->slug,
-            'name' => $this->name,
+            'name' => $this->translated('name'),
             'published_book_count' => $this->whenCounted('publishedBooks'),
         ];
     }

@@ -799,12 +799,15 @@ paths:
           description: Numeric book identifier or unique slug.
           schema:
             type: string
+        - $ref: '#/components/parameters/AcceptLanguage'
       responses:
         '200':
           description: Full metadata for the published book.
           headers:
             X-Request-ID:
               $ref: '#/components/headers/RequestId'
+            Content-Language:
+              $ref: '#/components/headers/ContentLanguage'
           content:
             application/json:
               schema:
@@ -1442,12 +1445,16 @@ paths:
       operationId: listGenres
       security:
         - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
       responses:
         '200':
           description: Active genres with published book counts.
           headers:
             X-Request-ID:
               $ref: '#/components/headers/RequestId'
+            Content-Language:
+              $ref: '#/components/headers/ContentLanguage'
           content:
             application/json:
               schema:
@@ -2803,12 +2810,29 @@ components:
       in: header
       name: Authorization
       description: 'Value is "Apikey <SEPAY_WEBHOOK_API_KEY>".'
+  parameters:
+    AcceptLanguage:
+      name: Accept-Language
+      in: header
+      required: false
+      description: >-
+        Language for book and genre texts (synopsis, structure, historical setting, publication period, original language, genre name).
+        Supported: vi (default), zh, ko, ja. Regional tags such as zh-CN match their language. Missing or unsupported values,
+        and any text without a translation, fall back to Vietnamese. Titles, author names and keywords are never translated.
+      schema:
+        type: string
+        example: zh
   headers:
     RequestId:
       description: Server-generated identifier used to correlate a response with logs.
       schema:
         type: string
         pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+    ContentLanguage:
+      description: The language the server chose from Accept-Language.
+      schema:
+        type: string
+        enum: [vi, zh, ko, ja]
   schemas:
     CommunityPostWriteRequest:
       type: object
@@ -3492,6 +3516,7 @@ components:
           format: email
         role:
           type: string
+          description: reader is a member account (standard or VIP, see membership); admin is a staff account.
           enum:
             - reader
             - admin

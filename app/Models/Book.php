@@ -7,6 +7,7 @@ namespace App\Models;
 use App\BookAccessLevel;
 use App\BookFileType;
 use App\BookStatus;
+use App\Models\Concerns\HasTranslations;
 use Database\Factories\BookFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -43,11 +44,12 @@ use Illuminate\Support\Carbon;
     'review_count',
     'published_at',
     'price_vnd',
+    'translations',
 ])]
 class Book extends Model
 {
     /** @use HasFactory<BookFactory> */
-    use HasFactory;
+    use HasFactory, HasTranslations;
 
     /**
      * @return BelongsTo<Author, $this>
@@ -136,6 +138,7 @@ class Book extends Model
             'price_vnd' => 'integer',
             'published_at' => 'datetime',
             'review_count' => 'integer',
+            'translations' => 'array',
             'status' => BookStatus::class,
         ];
     }

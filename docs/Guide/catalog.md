@@ -130,3 +130,40 @@ Authorization: Bearer <access-token>
 `{genre}` may be a numeric ID or a genre slug. The response uses the same book collection and pagination shapes as `GET /books`.
 
 Missing or inactive genres return `404 NOT_FOUND`.
+
+## Language
+
+Send the app's language in the `Accept-Language` header on every request:
+
+```http
+GET /api/v1/books/truyen-kieu
+Authorization: Bearer <access-token>
+Accept-Language: zh
+```
+
+| Value | Language |
+| --- | --- |
+| `vi` | Vietnamese (default) |
+| `zh` | Chinese |
+| `ko` | Korean |
+| `ja` | Japanese |
+
+- Regional tags work too: `zh-CN`, `zh-TW` and `ja-JP` match their language. Weighted lists such as `ko,en;q=0.8` pick the first supported one.
+- A missing header or any other language (for example `en`) returns Vietnamese.
+- The response header `Content-Language` says which language the server used.
+
+Translated fields:
+
+- **Book detail:** `synopsis`, `structure`, `historical_setting`, `publication_period` and `original_language`.
+- **Genres:** `name`, wherever a genre appears.
+
+A field with no translation in the requested language comes back in Vietnamese, so always show what the server returns.
+
+Never translated:
+
+- titles, `original_title` and `alternative_titles`;
+- author names and `keywords`;
+- `country`, which is a filter value: map it to a label in the app;
+- slugs, error messages and community posts.
+
+Search (`q`) still matches the Vietnamese texts, and genres are still ordered by their Vietnamese name.

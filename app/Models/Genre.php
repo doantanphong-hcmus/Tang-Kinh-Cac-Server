@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Models\Concerns\HasTranslations;
 use Database\Factories\GenreFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -12,11 +13,11 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
-#[Fillable(['slug', 'name', 'is_active'])]
+#[Fillable(['slug', 'name', 'is_active', 'translations'])]
 class Genre extends Model
 {
     /** @use HasFactory<GenreFactory> */
-    use HasFactory;
+    use HasFactory, HasTranslations;
 
     /**
      * @return BelongsToMany<Book, $this>
@@ -33,6 +34,7 @@ class Genre extends Model
     {
         return [
             'is_active' => 'boolean',
+            'translations' => 'array',
         ];
     }
 
