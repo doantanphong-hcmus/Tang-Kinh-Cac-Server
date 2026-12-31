@@ -8,17 +8,20 @@ use App\Models\Book;
 use App\Models\CommunityComment;
 use App\Models\CommunityNotification;
 use App\Models\CommunityPost;
+use App\Models\CommunityPostImage;
 use App\Models\CommunityTopic;
 use App\Models\User;
 use App\UserRole;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Local demo community: replaces every post, comment and notification with 51 fixed posts
  * (22/9–10/12/2026, plus Mai Anh Tú's post on 17/12/2026), so each seed gives the same feed.
  * Every seeded comment, reaction and follow also writes the notification the app itself would have sent.
+ * A post's image is attached only when its file is on the community disk (it is not in git).
  */
 final class CommunitySeeder extends Seeder
 {
@@ -84,6 +87,19 @@ final class CommunitySeeder extends Seeder
                     'updated_at' => $publishedAt,
                 ]);
                 $post->topics()->attach($topicIds->only($topics)->values()->all());
+
+                $imagePath = $entry[7] ?? null;
+                if ($imagePath !== null && Storage::disk('community')->exists($imagePath)) {
+                    CommunityPostImage::query()->create([
+                        'owner_id' => $userIds[$author],
+                        'post_id' => $post->getKey(),
+                        'storage_disk' => 'community',
+                        'storage_path' => $imagePath,
+                        'mime_type' => Storage::disk('community')->mimeType($imagePath),
+                        'size' => Storage::disk('community')->size($imagePath),
+                        'sort_order' => 0,
+                    ]);
+                }
 
                 $commentIds = [];
                 $commentAuthors = [];
@@ -185,7 +201,7 @@ final class CommunitySeeder extends Seeder
      * Each comment is [minutes after the post, commenter, text] plus, for a reply, the index of the comment it answers.
      * Optional reactions are [minutes after the post, user, like|repost|comment_like] plus, for comment_like, the comment index.
      *
-     * @return list<array{0: string, 1: string, 2: list<string>, 3: string|null, 4: string, 5: list<array{0: int, 1: string, 2: string, 3?: int}>, 6?: list<array{0: int, 1: string, 2: string, 3?: int}>}>
+     * @return list<array{0: string, 1: string, 2: list<string>, 3: string|null, 4: string, 5: list<array{0: int, 1: string, 2: string, 3?: int}>, 6?: list<array{0: int, 1: string, 2: string, 3?: int}>, 7?: string}>
      */
     private static function posts(): array
     {
@@ -433,7 +449,7 @@ final class CommunitySeeder extends Seeder
                 [22, 'quachgia', 'like'],
                 [53, 'vipmember', 'like'],
                 [61, 'maianhtu', 'comment_like', 4],
-            ]],
+            ], 'images/demo/mai-anh-tu-quan-cham-thi.png'],
         ];
     }
 }
