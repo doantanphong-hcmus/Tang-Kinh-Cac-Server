@@ -477,6 +477,132 @@ paths:
                   code: TOO_MANY_REQUESTS
                   message: Too many requests were made.
                   request_id: 01JD0EXAMPLE00000000000000
+  /auth/social/{provider}:
+    post:
+      tags:
+        - Authentication
+      summary: Sign in with Google or Facebook and issue a personal access token
+      description: >
+        Verifies the provider token, then signs in. The first sign-in creates a reader account without a password.
+        A Google account with a verified email that matches an existing account signs into that account.
+        A Facebook account is never joined by email: it always has its own account, with a null email.
+      operationId: socialLogin
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema:
+            type: string
+            enum:
+              - google
+              - facebook
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SocialLoginRequest'
+            example:
+              token: eyJhbGciOiJSUzI1NiIsImtpZCI6Ii4uLiJ9.example
+              device_name: Pixel 9
+      responses:
+        '200':
+          description: Sign-in successful
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+              example:
+                data:
+                  token: 1|plain-text-token-returned-once
+                  token_type: Bearer
+                  user:
+                    id: 7
+                    full_name: Nguyen Van An
+                    username: nguyenvanan
+                    birth_date: null
+                    phone_number: null
+                    email: an@gmail.com
+                    role: reader
+                    membership: standard
+                    avatar_url: null
+                    cover_url: null
+        '401':
+          description: The provider token is invalid, expired, or issued to another app
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: INVALID_SOCIAL_TOKEN
+                  message: The sign-in token is invalid or has expired.
+                  request_id: 01JD0EXAMPLE00000000000000
+        '404':
+          description: Unknown provider
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: NOT_FOUND
+                  message: The requested resource was not found.
+                  request_id: 01JD0EXAMPLE00000000000000
+        '422':
+          description: Validation failed
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: The request contains invalid fields.
+                  fields:
+                    token:
+                      - The token field is required.
+                  request_id: 01JD0EXAMPLE00000000000000
+        '429':
+          description: Too many failed sign-in attempts
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: TOO_MANY_REQUESTS
+                  message: Too many requests were made.
+                  request_id: 01JD0EXAMPLE00000000000000
+        '503':
+          description: The provider cannot be reached, or its sign-in is not configured on the server
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: SOCIAL_PROVIDER_UNAVAILABLE
+                  message: Sign-in with this provider is temporarily unavailable.
+                  request_id: 01JD0EXAMPLE00000000000000
   /auth/me:
     get:
       tags:
@@ -3474,6 +3600,22 @@ components:
           minLength: 1
           maxLength: 100
           example: iPhone
+    SocialLoginRequest:
+      type: object
+      required:
+        - token
+        - device_name
+      properties:
+        token:
+          type: string
+          maxLength: 4096
+          writeOnly: true
+          description: A Google ID token, or a Facebook user access token, issued to the Android app by the provider SDK.
+        device_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          example: Pixel 9
     LoginResponse:
       type: object
       required:
@@ -3594,11 +3736,17 @@ components:
         birth_date:
           type: string
           format: date
+          nullable: true
+          description: Null for accounts created by Google or Facebook sign-in.
         phone_number:
           type: string
+          nullable: true
+          description: Null for accounts created by Google or Facebook sign-in.
         email:
           type: string
           format: email
+          nullable: true
+          description: Null for Facebook accounts and for Google accounts without a verified email.
         role:
           type: string
           description: reader is a member account (standard or VIP, see membership); admin is a staff account.
