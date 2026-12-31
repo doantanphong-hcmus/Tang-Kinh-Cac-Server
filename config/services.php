@@ -39,6 +39,16 @@ return [
         'key' => env('TAVILY_API_KEY'),
     ],
 
+    'google' => [
+        // The Web application OAuth client ID; Android passes the same ID as its serverClientId.
+        'client_id' => env('GOOGLE_CLIENT_ID'),
+    ],
+
+    'facebook' => [
+        'app_id' => env('FACEBOOK_APP_ID'),
+        'app_secret' => env('FACEBOOK_APP_SECRET'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),
