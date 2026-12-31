@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
+use App\AudioVoice;
 use App\BookFileType;
 use App\Models\Book;
 use App\Models\BookFile;
@@ -26,6 +27,8 @@ final class LocalMediaSeeder extends Seeder
         2810, 1011, 857, 1297, 1151, 1802,
     ];
 
+    private const TTS_MANIFEST = 'audio/tts/manifest.json';
+
     public function run(): void
     {
         if (! app()->environment('local', 'testing')) {
@@ -41,6 +44,12 @@ final class LocalMediaSeeder extends Seeder
             $this->store($book, $path, BookFileType::Epub, $version);
         }
 
+        $this->storeHumanRecording();
+        $this->storeGeneratedVoices();
+    }
+
+    private function storeHumanRecording(): void
+    {
         $paths = [];
         foreach (self::AUDIO_DURATIONS as $index => $duration) {
             $path = sprintf('audio/truyen-kieu-part-%02d-v2.mp3', $index + 1);
@@ -61,6 +70,30 @@ final class LocalMediaSeeder extends Seeder
             ->update(['is_active' => false]);
     }
 
+    /**
+     * Registers the TTS voices listed in the generator's manifest and retires the human
+     * recording once a voice exists. The human recording's files stay on disk.
+     */
+    private function storeGeneratedVoices(): void
+    {
+        if (! Storage::disk('media')->exists(self::TTS_MANIFEST)) {
+            return;
+        }
+
+        $manifest = Storage::disk('media')->json(self::TTS_MANIFEST, JSON_THROW_ON_ERROR);
+        $book = Book::query()->where('slug', $manifest['book'])->sole();
+        foreach ($manifest['tracks'] as $track) {
+            $this->store($book, $track['path'], BookFileType::Audio, 1, $track['sort_order'], $track['duration_seconds'], AudioVoice::from($track['voice']));
+        }
+
+        if ($manifest['tracks'] !== []) {
+            $book->files()
+                ->where('type', BookFileType::Audio->value)
+                ->whereNull('voice')
+                ->update(['is_active' => false]);
+        }
+    }
+
     private function store(
         Book $book,
         string $path,
@@ -68,6 +101,7 @@ final class LocalMediaSeeder extends Seeder
         int $version,
         ?int $sortOrder = null,
         ?int $durationSeconds = null,
+        ?AudioVoice $voice = null,
     ): void {
         $absolutePath = Storage::disk('media')->path($path);
         $size = filesize($absolutePath);
@@ -90,6 +124,7 @@ final class LocalMediaSeeder extends Seeder
                 'version' => $version,
                 'sort_order' => $sortOrder,
                 'duration_seconds' => $durationSeconds,
+                'voice' => $voice,
                 'is_active' => true,
             ],
         );

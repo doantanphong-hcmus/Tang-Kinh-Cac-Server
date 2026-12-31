@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Media;
 
+use App\AudioVoice;
 use App\BookFileType;
 use App\Models\Book;
 use App\Models\BookFile;
@@ -57,6 +58,39 @@ final class LocalMediaSeedTest extends TestCase
         $this->assertSame('Phần 1', $activeTracks->first()->title);
         $this->assertSame(16_300, $activeTracks->sum('duration_seconds'));
         $this->assertSame(2, BookFile::query()->where('type', BookFileType::Audio->value)->where('is_active', false)->count());
+    }
+
+    public function test_seed_registers_generated_voices_from_the_manifest_and_retires_the_human_recording(): void
+    {
+        Storage::fake('media');
+        config()->set('seeding.demo_password_hash', null);
+        foreach (range(1, 12) as $part) {
+            Storage::disk('media')->put(sprintf('audio/truyen-kieu-part-%02d-v2.mp3', $part), "ID3-part-{$part}");
+        }
+        $tracks = [];
+        foreach (['south_male', 'north_female'] as $voice) {
+            foreach ([1, 2] as $part) {
+                $path = "audio/tts/{$voice}/truyen-kieu-part-0{$part}.mp3";
+                Storage::disk('media')->put($path, "ID3-{$voice}-{$part}");
+                $tracks[] = ['voice' => $voice, 'sort_order' => $part, 'path' => $path, 'duration_seconds' => 600 + $part];
+            }
+        }
+        Storage::disk('media')->put('audio/tts/manifest.json', json_encode(['book' => 'truyen-kieu', 'tracks' => $tracks], JSON_THROW_ON_ERROR));
+
+        $this->seed();
+        $this->seed();
+
+        $book = Book::query()->where('slug', 'truyen-kieu')->sole();
+        $activeTracks = $book->files()->where('type', BookFileType::Audio->value)->where('is_active', true)->get();
+        $this->assertCount(4, $activeTracks);
+        $this->assertSame(['north_female', 'south_male'], $activeTracks->pluck('voice')->map->value->unique()->sort()->values()->all());
+        $northPartTwo = $activeTracks->firstWhere('storage_path', 'audio/tts/north_female/truyen-kieu-part-02.mp3');
+        $this->assertSame(AudioVoice::NorthFemale, $northPartTwo->voice);
+        $this->assertSame('Phần 2', $northPartTwo->title);
+        $this->assertSame(602, $northPartTwo->duration_seconds);
+        $this->assertSame(hash('sha256', 'ID3-north_female-2'), $northPartTwo->checksum_sha256);
+        $this->assertSame(14, $book->files()->where('type', BookFileType::Audio->value)->whereNull('voice')->where('is_active', false)->count());
+        Storage::disk('media')->assertExists('audio/truyen-kieu-part-01-v2.mp3');
     }
 
     public function test_seed_keeps_sample_audio_when_the_normalized_set_is_incomplete(): void
