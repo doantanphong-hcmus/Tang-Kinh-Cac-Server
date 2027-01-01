@@ -8,6 +8,8 @@ use App\UserRole;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -70,6 +72,12 @@ class User extends Authenticatable
             ->exists();
     }
 
+    /** @return HasMany<Article, $this> */
+    public function articles(): HasMany
+    {
+        return $this->hasMany(Article::class, 'author_id');
+    }
+
     /** @return HasMany<SocialAccount, $this> */
     public function socialAccounts(): HasMany
     {
@@ -92,6 +100,21 @@ class User extends Authenticatable
     public function following(): BelongsToMany
     {
         return $this->belongsToMany(self::class, 'community_follows', 'follower_id', 'followed_id');
+    }
+
+    /**
+     * Adds article_count (published articles) and is_following (the viewer follows this user).
+     *
+     * @param  Builder<User>  $query
+     * @return Builder<User>
+     */
+    #[Scope]
+    protected function withWriterFields(Builder $query, User $viewer): Builder
+    {
+        return $query->withCount('articles as article_count')
+            // Pivot column, not users.id: the self-join aliases the related users table.
+            ->withExists(['followers as is_following' => fn (Builder $followers): Builder => $followers
+                ->where('community_follows.follower_id', $viewer->getKey())]);
     }
 
     /**
