@@ -150,6 +150,7 @@ final class DatabaseSeederTest extends TestCase
     public function test_it_can_run_more_than_once_without_duplicate_records(): void
     {
         Storage::fake('media');
+        Storage::fake('community');
         config()->set('seeding.demo_password_hash', Hash::make('12345678'));
 
         $this->seed();
@@ -163,6 +164,7 @@ final class DatabaseSeederTest extends TestCase
     public function test_it_restores_the_two_local_demo_accounts_when_a_hash_is_configured(): void
     {
         Storage::fake('media');
+        Storage::fake('community');
         config()->set('seeding.demo_password_hash', Hash::make('12345678'));
 
         $this->seed();
