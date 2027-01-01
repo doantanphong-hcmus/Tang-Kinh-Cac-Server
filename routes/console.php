@@ -3,6 +3,9 @@
 declare(strict_types=1);
 
 use App\Actions\Payments\FulfilPaymentOrder;
+use App\Models\Article;
+use App\Models\ArticleComment;
+use App\Models\ArticleImage;
 use App\Models\BookOwnership;
 use App\Models\CommunityPostImage;
 use App\Models\PaymentOrder;
@@ -52,7 +55,66 @@ Artisan::command('community:prune-images', function (): void {
             Storage::disk('community')->delete($path);
         }
     }
-})->purpose('Remove unattached community uploads older than one day');
+
+    // Article uploads: same rule, and publishing attaches under the same row lock, so a publish never loses its image.
+    ArticleImage::query()
+        ->whereNull('article_id')
+        ->where('created_at', '<', $cutoff)
+        ->chunkById(100, function ($images) use ($cutoff): void {
+            foreach ($images as $image) {
+                DB::transaction(function () use ($image, $cutoff): void {
+                    $stale = ArticleImage::query()->whereKey($image->id)->whereNull('article_id')
+                        ->where('created_at', '<', $cutoff)->lockForUpdate()->first();
+
+                    if ($stale !== null) {
+                        Storage::disk('community')->delete($stale->storagePath());
+                        $stale->delete();
+                    }
+                });
+            }
+        });
+
+    foreach (Storage::disk('community')->files('articles') as $path) {
+        if (Storage::disk('community')->lastModified($path) < $cutoff->timestamp
+            && ! ArticleImage::query()->where('name', basename($path))->exists()) {
+            Storage::disk('community')->delete($path);
+        }
+    }
+})->purpose('Remove unattached community and article uploads older than one day');
+
+/*
+ * Article moderation (staff run these on the server; there is no admin API).
+ */
+Artisan::command('articles:feature {article} {--off}', function (): void {
+    $updated = Article::query()->whereKey($this->argument('article'))->update(['is_featured' => ! $this->option('off')]);
+
+    $updated === 0 ? $this->fail('Article not found.') : $this->info($this->option('off') ? 'Article unfeatured.' : 'Article featured.');
+})->purpose('Feature an article on the home carousel, or remove it with --off');
+
+Artisan::command('articles:reports', function (): void {
+    $this->table(['Comment', 'Article', 'Reports', 'Hidden', 'Reasons', 'Body'], ArticleComment::query()
+        ->join('article_comment_reports', 'article_comment_reports.comment_id', '=', 'article_comments.id')
+        ->groupBy('article_comments.id')
+        ->select('article_comments.*')
+        ->selectRaw("count(*) as report_count, string_agg(DISTINCT article_comment_reports.reason::text, ', ') as reasons")
+        ->orderByDesc('report_count')
+        ->get()
+        ->map(fn (ArticleComment $comment): array => [
+            $comment->id,
+            $comment->article_id,
+            $comment->getAttribute('report_count'),
+            $comment->hidden_at === null ? 'no' : 'yes',
+            $comment->getAttribute('reasons'),
+            mb_strimwidth($comment->body, 0, 60, '…'),
+        ]));
+})->purpose('List reported article comments, most reported first');
+
+Artisan::command('articles:hide-comment {comment} {--undo}', function (): void {
+    $comment = ArticleComment::query()->find($this->argument('comment')) ?? $this->fail('Comment not found.');
+    $comment->update(['hidden_at' => $this->option('undo') ? null : now()]);
+
+    $this->info($this->option('undo') ? 'Comment restored.' : 'Comment hidden.');
+})->purpose('Hide an article comment for everyone, or restore it with --undo');
 
 Schedule::command('community:prune-images')->daily();
 

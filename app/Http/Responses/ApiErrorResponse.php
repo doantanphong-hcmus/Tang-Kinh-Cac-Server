@@ -45,7 +45,7 @@ final class ApiErrorResponse
             return self::make($request, 'UNAUTHENTICATED', 'Authentication is required.', 401);
         }
 
-        if ($exception instanceof InvalidSignatureException && $request->routeIs('media.*', 'audio-tracks.*', 'users.*')) {
+        if ($exception instanceof InvalidSignatureException && $request->routeIs('media.*', 'audio-tracks.*', 'users.*', 'article-images.*')) {
             return self::make(
                 $request,
                 'INVALID_MEDIA_SIGNATURE',

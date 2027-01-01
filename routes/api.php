@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Api\V1\ArticleCommentController;
+use App\Http\Controllers\Api\V1\ArticleController;
+use App\Http\Controllers\Api\V1\ArticleImageController;
+use App\Http\Controllers\Api\V1\ArticleWriterController;
 use App\Http\Controllers\Api\V1\AudiobookDescriptorController;
 use App\Http\Controllers\Api\V1\AudioTrackController;
 use App\Http\Controllers\Api\V1\AudioTrackStreamController;
@@ -148,6 +152,32 @@ Route::middleware('auth:sanctum')->group(function (): void {
         Route::delete("/community/posts/{post}/{$action}", [CommunityPostController::class, 'removeInteraction'])
             ->defaults('relation', $relation)->middleware('throttle:30,1')->name("community.posts.un{$action}");
     }
+    Route::get('/articles', [ArticleController::class, 'index'])->name('articles.index');
+    Route::get('/articles/featured', [ArticleController::class, 'featured'])->name('articles.featured');
+    Route::get('/articles/following', [ArticleController::class, 'following'])->name('articles.following');
+    Route::get('/articles/search', [ArticleController::class, 'search'])
+        ->middleware('throttle:60,1,article-search')->name('articles.search');
+    Route::get('/articles/writers', [ArticleWriterController::class, 'search'])
+        ->middleware('throttle:60,1,article-search')->name('articles.writers.search');
+    Route::get('/articles/writers/suggested', [ArticleWriterController::class, 'suggested'])
+        ->name('articles.writers.suggested');
+    Route::get('/articles/{article}', [ArticleController::class, 'show'])->whereNumber('article')->name('articles.show');
+    Route::post('/articles', [ArticleController::class, 'store'])
+        ->middleware('throttle:10,60,article-publish')->name('articles.store');
+    Route::post('/article-images', [ArticleImageController::class, 'store'])
+        ->middleware('throttle:10,1,article-images')->name('article-images.store');
+    Route::get('/articles/{article}/comments', [ArticleCommentController::class, 'index'])
+        ->whereNumber('article')->name('articles.comments.index');
+    Route::post('/articles/{article}/comments', [ArticleCommentController::class, 'store'])
+        ->whereNumber('article')->middleware('throttle:30,1,article-interactions')->name('articles.comments.store');
+    Route::put('/article-comments/{comment}/vote', [ArticleCommentController::class, 'vote'])
+        ->whereNumber('comment')->middleware('throttle:30,1,article-interactions')->name('article-comments.vote');
+    Route::delete('/article-comments/{comment}/vote', [ArticleCommentController::class, 'unvote'])
+        ->whereNumber('comment')->middleware('throttle:30,1,article-interactions')->name('article-comments.unvote');
+    Route::post('/article-comments/{comment}/reports', [ArticleCommentController::class, 'report'])
+        ->whereNumber('comment')->middleware('throttle:30,1,article-interactions')->name('article-comments.report');
+    Route::put('/me/article-progress/{article}', [ArticleController::class, 'saveProgress'])
+        ->whereNumber('article')->middleware('throttle:60,1,article-progress')->name('me.article-progress.update');
 });
 
 Route::get('/media/{file}/download', MediaDownloadController::class)
@@ -162,3 +192,7 @@ foreach (['avatar', 'cover'] as $kind) {
     Route::get("/users/{user}/{$kind}", [ProfileImageController::class, 'show'])
         ->defaults('kind', $kind)->middleware('signed:relative')->name("users.{$kind}.show");
 }
+
+// Signed path-only link without expiry, like avatars: the app's image loader sends no bearer token.
+Route::get('/article-images/{image}', [ArticleImageController::class, 'show'])
+    ->middleware('signed:relative')->name('article-images.show');
