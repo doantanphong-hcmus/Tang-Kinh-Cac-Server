@@ -12,6 +12,7 @@ The API currently provides:
 - Audiobook discovery in up to six regional narration voices (north, central, south; female and male), ordered track listings, and seekable audio streaming.
 - An in-app balance: fixed-amount top-ups by bank transfer (VietQR), instant book and VIP purchases from the balance, a balance history, a library of owned books, and VIP history.
 - A reader community: posts with images, threaded comments, reactions, follows, search, topics, and in-app notifications.
+- Long-form articles: publishing with a cover and inline images, featured and following feeds, accent-insensitive search, writer suggestions, ranked comments with likes, dislikes, and reports, and reading progress.
 - ISBN lookup: a cited Vietnamese profile of any book (metadata, introduction, reviews, praise, criticism) from public web sources.
 - Stable JSON response envelopes and machine-readable errors.
 
@@ -24,9 +25,10 @@ The API currently provides:
 5. [EPUB delivery](epub.md)
 6. [Audiobook delivery](audiobooks.md)
 7. [Community](community.md)
-8. [Payments](payments.md)
-9. [ISBN lookup](isbn-lookup.md)
-10. [API conventions and errors](conventions-and-errors.md)
+8. [Articles](articles.md)
+9. [Payments](payments.md)
+10. [ISBN lookup](isbn-lookup.md)
+11. [API conventions and errors](conventions-and-errors.md)
 
 The machine-readable contract is also available as [OpenAPI 3.0](../../openapi/openapi.yaml).
 
@@ -57,6 +59,8 @@ The machine-readable contract is also available as [OpenAPI 3.0](../../openapi/o
 | `POST`, `DELETE` | `/me/avatar`, `/me/cover` | Bearer token | Upload, replace, or remove the avatar and profile cover; see [Avatar and profile cover](profile-images.md) |
 | `GET` | `/users/{user}/avatar`, `/users/{user}/cover` | Signed URL | Load an avatar or profile cover |
 | Various | `/community/...` | Bearer token | Community posts, comments, reactions, follows, search, and notifications; see [Community](community.md) |
+| Various | `/articles/...`, `/article-comments/...`, `/article-images`, `/me/article-progress/{article}` | Bearer token | Articles, writers, comments, votes, reports, image upload, and reading progress; see [Articles](articles.md) |
+| `GET` | `/article-images/{image}` | Signed URL | Load an article image |
 
 ## API base URL
 
