@@ -2963,6 +2963,453 @@ paths:
         - bearerAuth: []
       parameters: [*communityPostId]
       responses: *communityPostInteraction
+  /articles:
+    get:
+      tags: [Articles]
+      summary: List all published articles, newest first
+      operationId: listArticles
+      description: Ordered by published_at, then id, both descending. Includes featured articles and the caller's own.
+      security:
+        - bearerAuth: []
+      parameters: &articlePageParameters [*communityPage, *communityPerPage]
+      responses: &articleListResponses
+        '200':
+          description: Paginated article summaries (no body or images).
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ArticleCollectionResponse' }
+              example:
+                data:
+                  - &articleSummaryExample
+                    id: 12
+                    title: 'Tây Du Ký: tám mươi mốt kiếp nạn và một lòng kiên nhẫn'
+                    subtitle: Đọc lại Ngô Thừa Ân khi đã đi làm.
+                    excerpt: Đọc lại Ngô Thừa Ân khi đã đi làm.
+                    reading_minutes: 1
+                    cover_image: { name: tay-du-ky-bia.png, url: 'https://api.example.test/api/v1/article-images/tay-du-ky-bia.png?signature=3f1c9a' }
+                    author: &articleWriterExample { id: 31, username: minhtriet, full_name: Minh Triết, avatar_url: null, article_count: 3, is_following: false }
+                    is_featured: true
+                    is_mine: false
+                    comment_count: 5
+                    progress_percent: 0
+                    published_at: '2026-12-30T13:00:00.000000Z'
+                meta: { current_page: 1, per_page: 20, total: 1, last_page: 1 }
+        '401': *communityUnauthenticated
+        '422': *communityInvalid
+    post:
+      tags: [Articles]
+      summary: Publish an article at once
+      operationId: publishArticle
+      description: >-
+        The body uses the article markup (see the Articles guide). Every image
+        line and the optional cover must name one of the caller's uploaded,
+        not yet attached images; publishing attaches them. Repeating the same
+        Idempotency-Key as the same user returns the first article with 201
+        instead of publishing again.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          description: Client-generated key (up to 100 characters are used) that makes retries safe.
+          schema: { type: string, maxLength: 100 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, body]
+              properties:
+                title: { type: string, minLength: 10, maxLength: 200, description: Trimmed before checking. }
+                subtitle: { type: string, maxLength: 300, nullable: true }
+                body: { type: string, maxLength: 50000, description: 'At least 50 words; at most 20 distinct images.' }
+                cover_image: { type: string, nullable: true, description: Name returned by POST /article-images. }
+            example:
+              title: Đọc chậm trong thời đại lướt nhanh
+              subtitle: Một trang sách đọc kỹ đáng giá hơn trăm bài đăng lướt qua.
+              body: "## Đọc chậm là gì?\n\nĐọc chậm không có nghĩa là đọc ít chữ mỗi phút...\n\n![Góc đọc sách](5f2c9a1be0d4c7a3.jpg)"
+              cover_image: 9b1e4c2a7d3f0e6b.jpg
+      responses:
+        '201': &articleDetailResponse
+          description: The article detail.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ArticleResponse' }
+              example:
+                data:
+                  <<: *articleSummaryExample
+                  body: "Hồi nhỏ tôi xem Tây Du Ký...\n\n![Bốn thầy trò trên đường về Tây Trúc](tay-du-ky-minh-hoa.png)"
+                  images:
+                    - { name: tay-du-ky-minh-hoa.png, url: 'https://api.example.test/api/v1/article-images/tay-du-ky-minh-hoa.png?signature=9ad2e1' }
+        '401': *communityUnauthenticated
+        '422':
+          description: A field failed validation; the error names title, subtitle, body, or cover_image.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: The request contains invalid fields.
+                  fields: { body: [The body must contain at least 50 words.] }
+                  request_id: 01JD0EXAMPLE00000000000000
+        '429': *communityLimited
+  /articles/featured:
+    get:
+      tags: [Articles]
+      summary: List up to 10 featured articles, newest first (not paginated)
+      operationId: listFeaturedArticles
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Featured article summaries.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    maxItems: 10
+                    items: { $ref: '#/components/schemas/ArticleSummary' }
+              example:
+                data: [*articleSummaryExample]
+        '401': *communityUnauthenticated
+  /articles/following:
+    get:
+      tags: [Articles]
+      summary: List articles by writers the caller follows, newest first
+      operationId: listFollowingArticles
+      description: Never includes the caller's own articles. Following uses the Community follow endpoints.
+      security:
+        - bearerAuth: []
+      parameters: *articlePageParameters
+      responses: *articleListResponses
+  /articles/search:
+    get:
+      tags: [Articles]
+      summary: Search articles by title, subtitle, author name, or body text
+      operationId: searchArticles
+      description: Case- and accent-insensitive (đ matches d). Newest first.
+      security:
+        - bearerAuth: []
+      parameters: &articleSearchParameters
+        - name: q
+          in: query
+          required: true
+          description: 2 to 100 characters after trimming.
+          schema: { type: string, minLength: 2, maxLength: 100 }
+        - *communityPage
+        - *communityPerPage
+      responses:
+        <<: *articleListResponses
+        '429': *communityLimited
+  /articles/writers:
+    get:
+      tags: [Articles]
+      summary: Search writers (users with at least one article) by name or username
+      operationId: searchArticleWriters
+      description: Case- and accent-insensitive. Ordered by article_count descending, then id.
+      security:
+        - bearerAuth: []
+      parameters: *articleSearchParameters
+      responses:
+        '200': &articleWriterList
+          description: Paginated writers.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ArticleWriterCollectionResponse' }
+              example:
+                data: [*articleWriterExample]
+                meta: { current_page: 1, per_page: 20, total: 1, last_page: 1 }
+        '401': *communityUnauthenticated
+        '422': *communityInvalid
+        '429': *communityLimited
+  /articles/writers/suggested:
+    get:
+      tags: [Articles]
+      summary: Suggest writers the caller does not follow yet
+      operationId: listSuggestedArticleWriters
+      description: Excludes the caller and writers already followed. Ordered by article_count descending, then id ascending.
+      security:
+        - bearerAuth: []
+      parameters: *articlePageParameters
+      responses:
+        '200': *articleWriterList
+        '401': *communityUnauthenticated
+        '422': *communityInvalid
+  /articles/{article}:
+    get:
+      tags: [Articles]
+      summary: Show one article with its body and images
+      operationId: showArticle
+      security:
+        - bearerAuth: []
+      parameters: [&articleId { name: article, in: path, required: true, schema: { type: integer, format: int64 } }]
+      responses:
+        '200': *articleDetailResponse
+        '401': *communityUnauthenticated
+        '404': *communityMissing
+  /articles/{article}/comments:
+    get:
+      tags: [Articles]
+      summary: List an article's comments, ranked
+      operationId: listArticleComments
+      description: >-
+        The caller's own comments come first (newest first), then the rest by
+        Wilson lower bound descending, fewer dislikes, newest, and id.
+        Comments hidden by moderation or reported by the caller are left out.
+      security:
+        - bearerAuth: []
+      parameters: [*articleId, *communityPage, *communityPerPage]
+      responses:
+        '200':
+          description: Paginated ranked comments.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ArticleCommentCollectionResponse' }
+              example:
+                data:
+                  - &articleCommentExample
+                    id: 90
+                    article_id: 12
+                    author: { id: 8, username: dongta, full_name: Đông Tà, avatar_url: null }
+                    body: Đọc xong mới thấy Sa Tăng mới là người đáng nể nhất đoàn.
+                    like_count: 41
+                    dislike_count: 9
+                    my_vote: 0
+                    is_mine: false
+                    created_at: '2026-12-30T13:15:00.000000Z'
+                meta: { current_page: 1, per_page: 20, total: 1, last_page: 1 }
+        '401': *communityUnauthenticated
+        '404': *communityMissing
+        '422': *communityInvalid
+    post:
+      tags: [Articles]
+      summary: Comment on an article
+      operationId: writeArticleComment
+      security:
+        - bearerAuth: []
+      parameters: [*articleId]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              properties:
+                body: { type: string, minLength: 1, maxLength: 1000 }
+            example: { body: Bài viết nhẹ nhàng mà thấm. }
+      responses:
+        '201':
+          description: Comment created.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: &articleCommentResponseSchema { $ref: '#/components/schemas/ArticleCommentResponse' }
+              example:
+                data: { <<: *articleCommentExample, like_count: 0, dislike_count: 0, is_mine: true }
+        '401': *communityUnauthenticated
+        '404': *communityMissing
+        '422': *communityInvalid
+        '429': *communityLimited
+  /article-comments/{comment}/vote:
+    put:
+      tags: [Articles]
+      summary: Like (1) or dislike (-1) someone else's comment (idempotent)
+      operationId: voteArticleComment
+      security:
+        - bearerAuth: []
+      parameters: [*communityCommentId]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [value]
+              properties:
+                value: { type: integer, enum: [1, -1] }
+            example: { value: 1 }
+      responses: &articleCommentVoteResponses
+        '200':
+          description: The comment with updated totals and my_vote.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: *articleCommentResponseSchema
+              example:
+                data: { <<: *articleCommentExample, like_count: 42, my_vote: 1 }
+        '401': *communityUnauthenticated
+        '404': *communityMissing
+        '422':
+          description: Invalid value, or the comment is the caller's own.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: The request contains invalid fields.
+                  fields: { comment: [You cannot vote on your own comment.] }
+                  request_id: 01JD0EXAMPLE00000000000000
+        '429': *communityLimited
+    delete:
+      tags: [Articles]
+      summary: Remove the caller's vote from a comment (idempotent)
+      operationId: unvoteArticleComment
+      security:
+        - bearerAuth: []
+      parameters: [*communityCommentId]
+      responses: *articleCommentVoteResponses
+  /article-comments/{comment}/reports:
+    post:
+      tags: [Articles]
+      summary: Report someone else's comment
+      operationId: reportArticleComment
+      description: >-
+        A later report by the same user replaces the earlier one. The comment
+        disappears for the reporter at once, and for everyone after 5 distinct
+        reporters until staff review it.
+      security:
+        - bearerAuth: []
+      parameters: [*communityCommentId]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, enum: [spam, harassment, hate, spoiler, misinformation, other] }
+                detail: { type: string, maxLength: 500, nullable: true, description: Required when reason is other. }
+            example: { reason: spoiler }
+      responses:
+        '204':
+          description: Report recorded; no response body.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+        '401': *communityUnauthenticated
+        '404': *communityMissing
+        '422': *communityInvalid
+        '429': *communityLimited
+  /article-images:
+    post:
+      tags: [Articles]
+      summary: Upload an image for an article body or cover
+      operationId: uploadArticleImage
+      description: >-
+        Each user may hold at most 20 unattached images (422 on `image`);
+        unattached images are removed after 24 hours. Reference the returned
+        name in the body or as cover_image.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image]
+              properties:
+                image:
+                  type: string
+                  format: binary
+                  description: JPEG, PNG, or WebP; max 5 MiB; max 8000×8000 px
+      responses:
+        '201':
+          description: Image uploaded.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    allOf:
+                      - { $ref: '#/components/schemas/ArticleImage' }
+                      - type: object
+                        required: [mime_type]
+                        properties:
+                          mime_type: { type: string, enum: [image/jpeg, image/png, image/webp] }
+              example:
+                data: { name: 5f2c9a1be0d4c7a3.jpg, url: 'https://api.example.test/api/v1/article-images/5f2c9a1be0d4c7a3.jpg?signature=3f1c9a', mime_type: image/jpeg }
+        '401': *communityUnauthenticated
+        '422': *communityInvalid
+        '429': *communityLimited
+  /article-images/{image}:
+    get:
+      tags: [Articles]
+      summary: Download an article image through its signed URL
+      operationId: downloadArticleImage
+      description: >-
+        Public: use the url from an image object unchanged, with no bearer
+        token. The URL does not expire. Served with Cache-Control private,
+        max-age=86400.
+      security: []
+      parameters:
+        - name: image
+          in: path
+          required: true
+          schema: { type: string, pattern: '^[A-Za-z0-9_-]+\.(jpg|png|webp)$' }
+        - name: signature
+          in: query
+          required: true
+          description: URL signature covering the path.
+          schema: { type: string }
+      responses: *profileImageDownload
+  /me/article-progress/{article}:
+    put:
+      tags: [Articles]
+      summary: Save how far the caller has read an article
+      operationId: saveArticleProgress
+      description: Keeps the latest value, not the highest.
+      security:
+        - bearerAuth: []
+      parameters: [*articleId]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [percent]
+              properties:
+                percent: { type: integer, minimum: 0, maximum: 100 }
+            example: { percent: 42 }
+      responses:
+        '204':
+          description: Progress saved; no response body.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+        '401': *communityUnauthenticated
+        '404': *communityMissing
+        '422': *communityInvalid
+        '429': *communityLimited
 components:
   securitySchemes:
     bearerAuth:
@@ -3972,3 +4419,104 @@ components:
           type: string
           pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
           example: 01JD0EXAMPLE00000000000000
+    ArticleImage:
+      type: object
+      required: [name, url]
+      properties:
+        name: { type: string, pattern: '^[A-Za-z0-9_-]+\.(jpg|png|webp)$' }
+        url: { type: string, description: 'Signed, non-expiring link loaded without the bearer token.' }
+    ArticleWriter:
+      type: object
+      required: [id, username, full_name, avatar_url, article_count, is_following]
+      properties:
+        id: { type: integer, format: int64 }
+        username: { type: string }
+        full_name: { type: string }
+        avatar_url: { type: string, nullable: true }
+        article_count: { type: integer }
+        is_following: { type: boolean, description: Always false for the caller. }
+    ArticleSummary:
+      type: object
+      required: [id, title, subtitle, excerpt, reading_minutes, cover_image, author, is_featured, is_mine, comment_count, progress_percent, published_at]
+      properties:
+        id: { type: integer, format: int64 }
+        title: { type: string }
+        subtitle: { type: string, description: Never null; may be empty. }
+        excerpt: { type: string, maxLength: 300 }
+        reading_minutes: { type: integer, minimum: 1 }
+        cover_image:
+          allOf: [{ $ref: '#/components/schemas/ArticleImage' }]
+          nullable: true
+        author: { $ref: '#/components/schemas/ArticleWriter' }
+        is_featured: { type: boolean }
+        is_mine: { type: boolean }
+        comment_count: { type: integer, description: Excludes comments hidden by moderation or reported by the caller. }
+        progress_percent: { type: integer, minimum: 0, maximum: 100 }
+        published_at: { type: string, format: date-time }
+    ArticleDetail:
+      allOf:
+        - { $ref: '#/components/schemas/ArticleSummary' }
+        - type: object
+          required: [body, images]
+          properties:
+            body: { type: string, description: Article markup as written. }
+            images:
+              type: array
+              description: Every image referenced in the body.
+              items: { $ref: '#/components/schemas/ArticleImage' }
+    ArticleResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/ArticleDetail' }
+    ArticleCollectionResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/ArticleSummary' }
+        meta: { $ref: '#/components/schemas/PaginationMeta' }
+    ArticleWriterCollectionResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/ArticleWriter' }
+        meta: { $ref: '#/components/schemas/PaginationMeta' }
+    ArticleComment:
+      type: object
+      required: [id, article_id, author, body, like_count, dislike_count, my_vote, is_mine, created_at]
+      properties:
+        id: { type: integer, format: int64 }
+        article_id: { type: integer, format: int64 }
+        author:
+          type: object
+          nullable: true
+          description: Null when the account was deleted.
+          required: [id, username, full_name, avatar_url]
+          properties:
+            id: { type: integer, format: int64 }
+            username: { type: string }
+            full_name: { type: string }
+            avatar_url: { type: string, nullable: true }
+        body: { type: string }
+        like_count: { type: integer }
+        dislike_count: { type: integer }
+        my_vote: { type: integer, enum: [1, -1, 0] }
+        is_mine: { type: boolean }
+        created_at: { type: string, format: date-time }
+    ArticleCommentResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/ArticleComment' }
+    ArticleCommentCollectionResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/ArticleComment' }
+        meta: { $ref: '#/components/schemas/PaginationMeta' }
