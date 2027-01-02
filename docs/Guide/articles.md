@@ -1,6 +1,6 @@
 # Articles
 
-The article service lets readers publish long-form articles with a cover and inline images, browse and search them, follow writers, comment, like or dislike comments, report comments, and save reading progress.
+The article service lets readers publish, edit, and delete long-form articles with a cover and inline images, browse and search them, follow writers, comment, like or dislike comments, report comments, and save reading progress.
 
 All article endpoints require a bearer token and use the base path `/api/v1`. Image links are the only exception: they are signed URLs loaded without a token.
 
@@ -95,6 +95,18 @@ The response is `201` with the article detail. Send an `Idempotency-Key` header:
 
 Errors are `422 VALIDATION_ERROR` with the failing field in `error.fields`. You may hold at most 20 unattached images; unattached images are deleted after 24 hours.
 
+## Edit and delete
+
+Only the author may edit or delete an article; anyone else gets `403 FORBIDDEN`.
+
+`PATCH /articles/{article}` takes the same fields and rules as publishing and returns `200` with the updated detail. Send the full content every time: a missing or `null` `subtitle` or `cover_image` is removed. You may reuse images already attached to this article as well as new uploads. `published_at`, `is_featured`, comments, and reading progress do not change.
+
+Images you drop are detached and count as unattached again: the daily cleanup deletes those uploaded more than 24 hours ago, so an old image can disappear at the next run.
+
+`DELETE /articles/{article}` returns `204` and permanently removes the article with its comments, reading progress, and images. Ask the user to confirm first.
+
+## Image links
+
 Image URLs do not expire and are served with `Cache-Control: private, max-age=86400`. Load them without the bearer token and do not edit their query string; an edited or missing signature returns `403 INVALID_MEDIA_SIGNATURE`.
 
 ## Comments
@@ -139,7 +151,7 @@ Image URLs do not expire and are served with `Cache-Control: private, max-age=86
 | --- | --- |
 | Image upload | 10 per minute |
 | Publish | 10 per hour |
-| Comment, vote, and report | 30 per minute in total |
+| Edit, delete, comment, vote, and report | 30 per minute in total |
 | Article and writer search | 60 per minute in total |
 | Reading progress | 60 per minute |
 
