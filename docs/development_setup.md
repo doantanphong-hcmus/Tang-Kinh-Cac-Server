@@ -120,6 +120,8 @@ Support commands:
 | `php artisan payments:resolve {transaction} --dismiss --note="..."` | Close a transfer without granting access |
 | `php artisan payments:refund {reference} --amount=... --note="..." [--revoke-access]` | Record a refund to send by hand |
 | `php artisan payments:refund-complete {refund} --bank-ref=...` | Mark that refund as sent |
+| `php artisan promo:create {code} --percent=... --starts=... --ends=...` | Create a promo code; see [managing promo codes](Guide/payments.md#managing-promo-codes) |
+| `php artisan promo:disable {code} [--undo]` | Switch a promo code off, or back on |
 
 None of them delete records. See the [payments guide](Guide/payments.md) for the client flow.
 
