@@ -3016,7 +3016,7 @@ paths:
           required: false
           description: Client-generated key (up to 100 characters are used) that makes retries safe.
           schema: { type: string, maxLength: 100 }
-      requestBody:
+      requestBody: &articleWriteBody
         required: true
         content:
           application/json:
@@ -3048,7 +3048,7 @@ paths:
                   images:
                     - { name: tay-du-ky-minh-hoa.png, url: 'https://api.example.test/api/v1/article-images/tay-du-ky-minh-hoa.png?signature=9ad2e1' }
         '401': *communityUnauthenticated
-        '422':
+        '422': &articleInvalid
           description: A field failed validation; the error names title, subtitle, body, or cover_image.
           headers:
             X-Request-ID: { $ref: '#/components/headers/RequestId' }
@@ -3164,6 +3164,42 @@ paths:
         '200': *articleDetailResponse
         '401': *communityUnauthenticated
         '404': *communityMissing
+    patch:
+      tags: [Articles]
+      summary: Edit one's own article
+      operationId: updateArticle
+      description: >-
+        Send the full content, with the same rules as publishing: a missing or
+        null subtitle or cover_image is removed. Images already attached to
+        this article may be used again. Images no longer used are detached and
+        later deleted. published_at, is_featured, and comments do not change.
+      security:
+        - bearerAuth: []
+      parameters: [*articleId]
+      requestBody: *articleWriteBody
+      responses:
+        '200': *articleDetailResponse
+        '401': *communityUnauthenticated
+        '403': *communityForbidden
+        '404': *communityMissing
+        '422': *articleInvalid
+        '429': *communityLimited
+    delete:
+      tags: [Articles]
+      summary: Delete one's own article with its comments and images
+      operationId: deleteArticle
+      security:
+        - bearerAuth: []
+      parameters: [*articleId]
+      responses:
+        '204':
+          description: Article deleted; no response body.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+        '401': *communityUnauthenticated
+        '403': *communityForbidden
+        '404': *communityMissing
+        '429': *communityLimited
   /articles/{article}/comments:
     get:
       tags: [Articles]
