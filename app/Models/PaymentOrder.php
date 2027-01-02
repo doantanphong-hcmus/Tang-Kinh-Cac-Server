@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Actions\Payments\QuotePurchase;
 use Database\Factories\PaymentOrderFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -16,6 +17,9 @@ use Illuminate\Support\Carbon;
 /**
  * One purchase attempt with its terms frozen at creation: a top-up paid by bank transfer, or a book or VIP package paid from the balance.
  *
+ * @phpstan-import-type Discount from QuotePurchase
+ *
+ * @property list<Discount> $discounts copied at purchase time, in the order applied
  * @property 'top_up'|'book'|'vip_package' $product_type
  * @property Carbon $expires_at
  * @property Carbon|null $paid_at
@@ -31,6 +35,8 @@ use Illuminate\Support\Carbon;
     'list_price_vnd',
     'discount_vnd',
     'discount_reason',
+    'discounts',
+    'promo_code_id',
     'amount_vnd',
     'vip_duration_days',
     'status',
@@ -46,6 +52,9 @@ class PaymentOrder extends Model
     /** @use HasFactory<PaymentOrderFactory> */
     use HasFactory;
 
+    /** @var array<string, mixed> */
+    protected $attributes = ['discounts' => '[]'];
+
     /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
@@ -56,6 +65,12 @@ class PaymentOrder extends Model
     public function book(): BelongsTo
     {
         return $this->belongsTo(Book::class);
+    }
+
+    /** @return BelongsTo<PromoCode, $this> */
+    public function promoCode(): BelongsTo
+    {
+        return $this->belongsTo(PromoCode::class);
     }
 
     /** @return HasMany<PaymentTransaction, $this> */
@@ -82,6 +97,7 @@ class PaymentOrder extends Model
         return [
             'list_price_vnd' => 'integer',
             'discount_vnd' => 'integer',
+            'discounts' => 'array',
             'amount_vnd' => 'integer',
             'vip_duration_days' => 'integer',
             'expires_at' => 'datetime',

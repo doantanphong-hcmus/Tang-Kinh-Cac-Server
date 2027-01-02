@@ -29,6 +29,7 @@ final class PurchaseRequest extends FormRequest
             'product_type' => ['required', 'in:book,vip_package'],
             'book_id' => ['required_if:product_type,book', 'integer', 'min:1'],
             'package_code' => ['required_if:product_type,vip_package', 'string', 'max:32'],
+            'promo_code' => ['nullable', 'string'],
             'request_id' => ['required', 'uuid'],
         ];
     }

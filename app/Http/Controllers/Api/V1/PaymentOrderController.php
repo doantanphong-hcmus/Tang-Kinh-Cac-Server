@@ -36,9 +36,12 @@ final class PaymentOrderController extends Controller
 
     public function purchase(PurchaseRequest $request, PurchaseWithBalance $purchaseWithBalance): JsonResponse
     {
+        $requestId = $request->string('request_id')->lower()->value();
+        $promoCode = $request->filled('promo_code') ? $request->string('promo_code')->upper()->value() : null;
+
         $order = $request->input('product_type') === 'book'
-            ? $purchaseWithBalance->handle($request->user(), 'book', $request->integer('book_id'), $request->string('request_id')->lower()->value())
-            : $purchaseWithBalance->handle($request->user(), 'vip_package', $request->string('package_code')->value(), $request->string('request_id')->lower()->value());
+            ? $purchaseWithBalance->handle($request->user(), 'book', $request->integer('book_id'), $requestId, $promoCode)
+            : $purchaseWithBalance->handle($request->user(), 'vip_package', $request->string('package_code')->value(), $requestId, $promoCode);
 
         return $this->created($order);
     }

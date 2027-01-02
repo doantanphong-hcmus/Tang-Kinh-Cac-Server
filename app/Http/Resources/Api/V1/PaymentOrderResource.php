@@ -39,6 +39,7 @@ final class PaymentOrderResource extends JsonResource
             ],
             'list_price_vnd' => $this->list_price_vnd,
             'discount_vnd' => $this->discount_vnd,
+            'discounts' => $this->discounts,
             'amount_vnd' => $this->amount_vnd,
             'vip_duration_days' => $this->vip_duration_days,
             'created_at' => $this->created_at?->utc()->format('Y-m-d\TH:i:s\Z'),
