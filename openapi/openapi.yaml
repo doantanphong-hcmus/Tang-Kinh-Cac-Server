@@ -2990,6 +2990,7 @@ paths:
                     reading_minutes: 1
                     cover_image: { name: tay-du-ky-bia.png, url: 'https://api.example.test/api/v1/article-images/tay-du-ky-bia.png?signature=3f1c9a' }
                     author: &articleWriterExample { id: 31, username: minhtriet, full_name: Minh Triết, avatar_url: null, article_count: 3, is_following: false }
+                    visibility: public
                     is_featured: true
                     is_mine: false
                     comment_count: 5
@@ -3016,19 +3017,24 @@ paths:
           required: false
           description: Client-generated key (up to 100 characters are used) that makes retries safe.
           schema: { type: string, maxLength: 100 }
-      requestBody: &articleWriteBody
+      requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              required: [title, body]
-              properties:
-                title: { type: string, minLength: 10, maxLength: 200, description: Trimmed before checking. }
-                subtitle: { type: string, maxLength: 300, nullable: true }
-                body: { type: string, maxLength: 50000, description: 'At least 50 words; at most 20 distinct images.' }
-                cover_image: { type: string, nullable: true, description: Name returned by POST /article-images. }
-            example:
+              allOf:
+                - &articleContentSchema
+                  type: object
+                  required: [title, body]
+                  properties:
+                    title: { type: string, minLength: 10, maxLength: 200, description: Trimmed before checking. }
+                    subtitle: { type: string, maxLength: 300, nullable: true }
+                    body: { type: string, maxLength: 50000, description: 'At least 50 words; at most 20 distinct images.' }
+                    cover_image: { type: string, nullable: true, description: Name returned by POST /article-images. }
+                - type: object
+                  properties:
+                    visibility: { type: string, enum: [public, private], default: public }
+            example: &articleContentExample
               title: Đọc chậm trong thời đại lướt nhanh
               subtitle: Một trang sách đọc kỹ đáng giá hơn trăm bài đăng lướt qua.
               body: "## Đọc chậm là gì?\n\nĐọc chậm không có nghĩa là đọc ít chữ mỗi phút...\n\n![Góc đọc sách](5f2c9a1be0d4c7a3.jpg)"
@@ -3049,7 +3055,7 @@ paths:
                     - { name: tay-du-ky-minh-hoa.png, url: 'https://api.example.test/api/v1/article-images/tay-du-ky-minh-hoa.png?signature=9ad2e1' }
         '401': *communityUnauthenticated
         '422': &articleInvalid
-          description: A field failed validation; the error names title, subtitle, body, or cover_image.
+          description: A field failed validation; the error names title, subtitle, body, cover_image, or (when publishing) visibility.
           headers:
             X-Request-ID: { $ref: '#/components/headers/RequestId' }
           content:
@@ -3172,11 +3178,17 @@ paths:
         Send the full content, with the same rules as publishing: a missing or
         null subtitle or cover_image is removed. Images already attached to
         this article may be used again. Images no longer used are detached and
-        later deleted. published_at, is_featured, and comments do not change.
+        later deleted. published_at, is_featured, visibility, and comments do
+        not change.
       security:
         - bearerAuth: []
       parameters: [*articleId]
-      requestBody: *articleWriteBody
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: *articleContentSchema
+            example: *articleContentExample
       responses:
         '200': *articleDetailResponse
         '401': *communityUnauthenticated
@@ -3199,6 +3211,43 @@ paths:
         '401': *communityUnauthenticated
         '403': *communityForbidden
         '404': *communityMissing
+        '429': *communityLimited
+  /articles/{article}/visibility:
+    put:
+      tags: [Articles]
+      summary: Make one's own article public or private
+      operationId: setArticleVisibility
+      description: >-
+        Changes nothing else. A private article, its comments, and its reading
+        progress return 404 to everyone but the author, and it is left out of
+        their lists, search, and article_count.
+      security:
+        - bearerAuth: []
+      parameters: [*articleId]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [visibility]
+              properties:
+                visibility: { type: string, enum: [public, private] }
+            example: { visibility: private }
+      responses:
+        '200': *articleDetailResponse
+        '401': *communityUnauthenticated
+        '403': *communityForbidden
+        '404': *communityMissing
+        '422':
+          description: The visibility is missing or not public or private.
+          headers:
+            X-Request-ID: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example:
+                error: { code: VALIDATION_ERROR, message: The given data was invalid., request_id: 01JD0EXAMPLE00000000000000, fields: { visibility: [The selected visibility is invalid.] } }
         '429': *communityLimited
   /articles/{article}/comments:
     get:
@@ -4469,11 +4518,11 @@ components:
         username: { type: string }
         full_name: { type: string }
         avatar_url: { type: string, nullable: true }
-        article_count: { type: integer }
+        article_count: { type: integer, description: Counts only articles the caller may see. }
         is_following: { type: boolean, description: Always false for the caller. }
     ArticleSummary:
       type: object
-      required: [id, title, subtitle, excerpt, reading_minutes, cover_image, author, is_featured, is_mine, comment_count, progress_percent, published_at]
+      required: [id, title, subtitle, excerpt, reading_minutes, cover_image, author, visibility, is_featured, is_mine, comment_count, progress_percent, published_at]
       properties:
         id: { type: integer, format: int64 }
         title: { type: string }
@@ -4484,6 +4533,7 @@ components:
           allOf: [{ $ref: '#/components/schemas/ArticleImage' }]
           nullable: true
         author: { $ref: '#/components/schemas/ArticleWriter' }
+        visibility: { type: string, enum: [public, private], description: Only the author ever receives private articles. }
         is_featured: { type: boolean }
         is_mine: { type: boolean }
         comment_count: { type: integer, description: Excludes comments hidden by moderation or reported by the caller. }
