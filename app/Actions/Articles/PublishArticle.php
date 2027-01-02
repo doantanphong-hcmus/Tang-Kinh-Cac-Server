@@ -26,7 +26,7 @@ final class PublishArticle
     public function __construct(private readonly ParseArticleMarkup $parseArticleMarkup) {}
 
     /**
-     * @param  array{title: string, subtitle?: string|null, body: string, cover_image?: string|null}  $input
+     * @param  array{title: string, subtitle?: string|null, body: string, cover_image?: string|null, visibility?: string}  $input
      */
     public function handle(User $author, array $input, ?string $idempotencyKey): Article
     {
@@ -46,6 +46,7 @@ final class PublishArticle
                     ...$content,
                     'author_id' => $author->getKey(),
                     'cover_image_id' => $coverName === null ? null : $images->get($coverName)?->getKey(),
+                    'visibility' => $input['visibility'] ?? 'public',
                     'idempotency_key' => $idempotencyKey,
                     'published_at' => now(),
                 ]);

@@ -7,6 +7,7 @@ namespace App\Http\Requests\Api\V1;
 use App\Models\Article;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 final class PublishArticleRequest extends FormRequest
 {
@@ -29,6 +30,8 @@ final class PublishArticleRequest extends FormRequest
             // Word count, image ownership and the image limit are checked by PublishArticle after parsing.
             'body' => ['required', 'string', 'max:50000'],
             'cover_image' => ['nullable', 'string', 'max:40'],
+            // Editing ignores it: only articles.visibility changes an existing article.
+            ...($this->isMethod('POST') ? ['visibility' => ['sometimes', Rule::in(['public', 'private'])]] : []),
         ];
     }
 }

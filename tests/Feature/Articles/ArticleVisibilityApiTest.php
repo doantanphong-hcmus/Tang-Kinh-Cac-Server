@@ -46,6 +46,30 @@ final class ArticleVisibilityApiTest extends TestCase
         $this->getJson("{$url}/comments")->assertOk()->assertJsonPath('data.*.id', [$comment->id]);
     }
 
+    public function test_visibility_can_be_chosen_when_publishing(): void
+    {
+        $author = User::factory()->create();
+        $payload = ['title' => 'Đọc chậm mỗi ngày', 'body' => trim(str_repeat('chữ ', 50))];
+        Sanctum::actingAs($author);
+
+        foreach (['friends', null, '', ['private']] as $invalid) {
+            $this->postJson('/api/v1/articles', [...$payload, 'visibility' => $invalid])
+                ->assertUnprocessable()->assertJsonStructure(['error' => ['fields' => ['visibility']]]);
+        }
+        $this->assertSame(0, Article::query()->count());
+
+        $default = $this->postJson('/api/v1/articles', $payload)
+            ->assertCreated()->assertJsonPath('data.visibility', 'public')->json('data.id');
+        $private = $this->postJson('/api/v1/articles', [...$payload, 'visibility' => 'private'])
+            ->assertCreated()->assertJsonPath('data.visibility', 'private')->json('data.id');
+        $this->patchJson("/api/v1/articles/{$private}", [...$payload, 'visibility' => 'public'])
+            ->assertOk()->assertJsonPath('data.visibility', 'private');
+
+        Sanctum::actingAs(User::factory()->create());
+        $this->getJson("/api/v1/articles/{$private}")->assertNotFound();
+        $this->getJson('/api/v1/articles')->assertOk()->assertJsonPath('data.*.id', [$default]);
+    }
+
     public function test_changing_visibility_checks_the_author_and_the_value(): void
     {
         $author = User::factory()->create();

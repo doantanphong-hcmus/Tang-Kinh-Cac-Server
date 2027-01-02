@@ -67,7 +67,7 @@ final class ArticleController extends Controller
 
     public function store(PublishArticleRequest $request, PublishArticle $publishArticle): JsonResponse
     {
-        /** @var array{title: string, subtitle?: string|null, body: string, cover_image?: string|null} $input */
+        /** @var array{title: string, subtitle?: string|null, body: string, cover_image?: string|null, visibility?: string} $input */
         $input = $request->validated();
         $idempotencyKey = $request->header('Idempotency-Key');
         $article = $publishArticle->handle($request->user(), $input, is_string($idempotencyKey) && $idempotencyKey !== '' ? mb_substr($idempotencyKey, 0, 100) : null);
