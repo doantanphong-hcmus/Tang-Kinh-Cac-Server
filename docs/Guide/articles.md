@@ -10,12 +10,12 @@ Paginated lists use the standard collection envelope with `meta` and accept `pag
 
 | Method | Path | Returns |
 | --- | --- | --- |
-| `GET` | `/articles` | Every published article, including featured and your own |
+| `GET` | `/articles` | Every public article, including featured, and your own public and private ones |
 | `GET` | `/articles/featured` | Up to 10 featured articles, newest first (not paginated) |
 | `GET` | `/articles/following` | Articles by writers you follow; never your own |
 | `GET` | `/articles/search?q=...` | Articles whose title, subtitle, author name, or body text matches `q` |
 | `GET` | `/articles/{article}` | One article with `body` and `images` |
-| `GET` | `/articles/writers?q=...` | Writers (users with at least one article) whose name or username matches `q` |
+| `GET` | `/articles/writers?q=...` | Writers (users with at least one article you may see) whose name or username matches `q` |
 | `GET` | `/articles/writers/suggested` | Writers you do not follow yet, excluding yourself |
 
 Search is case- and accent-insensitive, and `đ` matches `d`: `lam khe` finds Lâm Khê and `duong thinh` matches "đường thỉnh". `q` must be 2–100 characters. Writers are ordered by `article_count` descending, then by ID.
@@ -38,6 +38,7 @@ List items omit `body` and `images`; the detail includes them.
     "cover_image": { "name": "tay-du-ky-bia.png", "url": "https://api.example.com/api/v1/article-images/tay-du-ky-bia.png?signature=..." },
     "images": [{ "name": "tay-du-ky-minh-hoa.png", "url": "https://api.example.com/api/v1/article-images/tay-du-ky-minh-hoa.png?signature=..." }],
     "author": { "id": 31, "username": "minhtriet", "full_name": "Minh Triết", "avatar_url": null, "article_count": 3, "is_following": false },
+    "visibility": "public",
     "is_featured": true,
     "is_mine": false,
     "comment_count": 5,
@@ -51,6 +52,8 @@ List items omit `body` and `images`; the detail includes them.
 - `excerpt` is the subtitle, or else the first paragraph, cut to 300 characters on a word boundary.
 - `reading_minutes` is `max(1, ceil(words / 200))`.
 - `images` lists every picture the body references; match them to image lines by `name`.
+- `visibility` is `public` or `private`; only the author ever receives a `private` article.
+- `author.article_count` counts only the articles you may see.
 - `comment_count` excludes comments hidden by moderation and comments you reported.
 - `progress_percent` is your last saved value, or `0`.
 
@@ -92,18 +95,39 @@ The response is `201` with the article detail. Send an `Idempotency-Key` header:
 | `subtitle` | Optional, up to 300 characters |
 | `body` | Required, at least 50 words and at most 50,000 characters; every image line must name one of your unattached images; at most 20 images |
 | `cover_image` | Optional; must name one of your unattached images |
+| `visibility` | Optional, `public` (default) or `private`; any other value, including `null`, is rejected |
 
 Errors are `422 VALIDATION_ERROR` with the failing field in `error.fields`. You may hold at most 20 unattached images; unattached images are deleted after 24 hours.
 
 ## Edit and delete
 
-Only the author may edit or delete an article; anyone else gets `403 FORBIDDEN`.
+Only the author may edit or delete an article; anyone else gets `403 FORBIDDEN`, or `404` if the article is private.
 
-`PATCH /articles/{article}` takes the same fields and rules as publishing and returns `200` with the updated detail. Send the full content every time: a missing or `null` `subtitle` or `cover_image` is removed. You may reuse images already attached to this article as well as new uploads. `published_at`, `is_featured`, comments, and reading progress do not change.
+`PATCH /articles/{article}` takes the same fields and rules as publishing and returns `200` with the updated detail. Send the full content every time: a missing or `null` `subtitle` or `cover_image` is removed. You may reuse images already attached to this article as well as new uploads. `published_at`, `is_featured`, `visibility`, comments, and reading progress do not change; use the endpoint below to change `visibility`.
 
 Images you drop are detached and count as unattached again: the daily cleanup deletes those uploaded more than 24 hours ago, so an old image can disappear at the next run.
 
 `DELETE /articles/{article}` returns `204` and permanently removes the article with its comments, reading progress, and images. Ask the user to confirm first.
+
+## Public and private articles
+
+Articles are published as `public` unless `POST /articles` sends `"visibility": "private"`, which hides the article from the start. The author switches an existing one with `PUT /articles/{article}/visibility` and `{ "visibility": "private" }` (or `"public"`), which returns `200` with the article detail. Nothing else changes: content, images, comments, reading progress, `is_featured`, and `published_at` stay as they are.
+
+| Caller | Result |
+| --- | --- |
+| Author, valid value | `200` |
+| Author, missing or other value | `422 VALIDATION_ERROR` |
+| Anyone else, public article | `403 FORBIDDEN` |
+| Anyone else, private article | `404 NOT_FOUND` |
+
+While an article is private, everyone but the author:
+
+- gets `404` for the article, its comments, comment votes and reports, and reading progress;
+- does not see it in any list or search, and it is not counted in `article_count`. A writer with only private articles is not listed as a writer.
+
+The author still sees it in lists and can open, edit, and delete it. Switching back to `public` shows it again with its comments.
+
+Image links opened while the article was public keep working, because they are signed and never expire.
 
 ## Image links
 
@@ -151,7 +175,7 @@ Image URLs do not expire and are served with `Cache-Control: private, max-age=86
 | --- | --- |
 | Image upload | 10 per minute |
 | Publish | 10 per hour |
-| Edit, delete, comment, vote, and report | 30 per minute in total |
+| Edit, delete, change visibility, comment, vote, and report | 30 per minute in total |
 | Article and writer search | 60 per minute in total |
 | Reading progress | 60 per minute |
 
