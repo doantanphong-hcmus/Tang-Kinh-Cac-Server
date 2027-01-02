@@ -30,6 +30,7 @@ class ArticleFactory extends Factory
             'plain_text' => $body,
             'excerpt' => mb_substr($body, 0, 300),
             'reading_minutes' => 1,
+            'visibility' => 'public',
             'is_featured' => false,
             'published_at' => now(),
         ];
@@ -38,5 +39,10 @@ class ArticleFactory extends Factory
     public function featured(): static
     {
         return $this->state(fn (array $attributes): array => ['is_featured' => true]);
+    }
+
+    public function private(): static
+    {
+        return $this->state(fn (array $attributes): array => ['visibility' => 'private']);
     }
 }
