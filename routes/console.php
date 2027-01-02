@@ -12,14 +12,18 @@ use App\Models\PaymentOrder;
 use App\Models\PaymentRefund;
 use App\Models\PaymentResolution;
 use App\Models\PaymentTransaction;
+use App\Models\PromoCode;
 use App\Models\User;
 use App\Models\VipPeriod;
 use App\Models\WalletEntry;
 use Illuminate\Foundation\Inspiring;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
@@ -273,3 +277,46 @@ Artisan::command('payments:refund {reference} {--amount= : VND, at most what was
 
     $this->info("Refund {$refund->id}: {$refund->amount_vnd} VND credited to the reader's balance.");
 })->purpose('Refund a paid book or VIP order to the reader\'s balance, optionally revoking what it bought');
+
+Artisan::command('promo:create {code} {--percent= : 1 to 99} {--starts= : Vietnam time, "YYYY-MM-DD HH:MM"} {--ends= : Vietnam time, "YYYY-MM-DD HH:MM"} {--books= : Comma-separated book ids, omit for every book} {--new-buyers : Only readers who never bought a book} {--max-uses= : Omit for unlimited}', function (): void {
+    $validator = Validator::make([
+        'code' => Str::upper(trim((string) $this->argument('code'))),
+        'percent' => $this->option('percent'),
+        'starts' => $this->option('starts'),
+        'ends' => $this->option('ends'),
+        'books' => $this->option('books') === null ? [] : explode(',', (string) $this->option('books')),
+        'max-uses' => $this->option('max-uses'),
+    ], [
+        'code' => ['required', 'regex:'.PromoCode::FORMAT, 'unique:promo_codes,code'],
+        'percent' => ['required', 'integer', 'between:1,99'],
+        'starts' => ['required', 'date_format:Y-m-d H:i'],
+        'ends' => ['required', 'date_format:Y-m-d H:i', 'after:starts'],
+        'books.*' => ['required', 'integer', 'distinct', 'exists:books,id'],
+        'max-uses' => ['nullable', 'integer', 'min:1'],
+    ]);
+    if ($validator->fails()) {
+        $this->fail(implode(PHP_EOL, $validator->errors()->all()));
+    }
+    $terms = $validator->validated();
+
+    DB::transaction(function () use ($terms): void {
+        PromoCode::query()->create([
+            'code' => $terms['code'],
+            'percent' => $terms['percent'],
+            'starts_at' => Carbon::parse($terms['starts'], 'Asia/Ho_Chi_Minh')->utc(),
+            'ends_at' => Carbon::parse($terms['ends'], 'Asia/Ho_Chi_Minh')->utc(),
+            'new_buyers_only' => (bool) $this->option('new-buyers'),
+            'max_uses' => $terms['max-uses'],
+        ])->books()->attach($terms['books'] ?? []);
+    });
+
+    $this->info("Promo code {$terms['code']} created.");
+})->purpose('Create a promo code for book purchases');
+
+Artisan::command('promo:disable {code} {--undo}', function (): void {
+    $promo = PromoCode::query()->where('code', Str::upper(trim((string) $this->argument('code'))))->first()
+        ?? $this->fail('Promo code not found.');
+    $promo->update(['is_active' => (bool) $this->option('undo')]);
+
+    $this->info("Promo code {$promo->code} ".($promo->is_active ? 'enabled.' : 'disabled.'));
+})->purpose('Turn a promo code off, or back on with --undo');
