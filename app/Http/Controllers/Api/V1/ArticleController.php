@@ -14,6 +14,7 @@ use App\Http\Resources\Api\V1\ArticleCollection;
 use App\Http\Resources\Api\V1\ArticleResource;
 use App\Models\Article;
 use App\Models\ArticleComment;
+use App\Models\ArticleImage;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -22,6 +23,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 final class ArticleController extends Controller
 {
@@ -70,6 +72,28 @@ final class ArticleController extends Controller
         $article = $publishArticle->handle($request->user(), $input, is_string($idempotencyKey) && $idempotencyKey !== '' ? mb_substr($idempotencyKey, 0, 100) : null);
 
         return $this->detailFor($article, $request->user())->response()->setStatusCode(201);
+    }
+
+    public function update(PublishArticleRequest $request, Article $article, PublishArticle $publishArticle): ArticleResource
+    {
+        /** @var array{title: string, subtitle?: string|null, body: string, cover_image?: string|null} $input */
+        $input = $request->validated();
+        $publishArticle->update($article, $input);
+
+        return $this->detailFor($article, $request->user());
+    }
+
+    /**
+     * The database cascades to images, comments, votes, reports and progress; only the files are left to remove.
+     */
+    public function destroy(Request $request, Article $article): Response
+    {
+        abort_unless($article->author_id === $request->user()->getKey(), 403);
+        $imagePaths = $article->images->map(fn (ArticleImage $image): string => $image->storagePath())->all();
+        $article->delete();
+        Storage::disk('community')->delete($imagePaths);
+
+        return response()->noContent();
     }
 
     /**

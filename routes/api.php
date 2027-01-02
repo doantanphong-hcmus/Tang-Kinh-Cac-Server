@@ -164,6 +164,10 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('/articles/{article}', [ArticleController::class, 'show'])->whereNumber('article')->name('articles.show');
     Route::post('/articles', [ArticleController::class, 'store'])
         ->middleware('throttle:10,60,article-publish')->name('articles.store');
+    Route::patch('/articles/{article}', [ArticleController::class, 'update'])
+        ->whereNumber('article')->middleware('throttle:30,1,article-interactions')->name('articles.update');
+    Route::delete('/articles/{article}', [ArticleController::class, 'destroy'])
+        ->whereNumber('article')->middleware('throttle:30,1,article-interactions')->name('articles.destroy');
     Route::post('/article-images', [ArticleImageController::class, 'store'])
         ->middleware('throttle:10,1,article-images')->name('article-images.store');
     Route::get('/articles/{article}/comments', [ArticleCommentController::class, 'index'])
