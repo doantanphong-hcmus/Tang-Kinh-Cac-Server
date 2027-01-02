@@ -67,7 +67,8 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('/books/{book}/epub', EpubDescriptorController::class)->name('books.epub.show');
     Route::get('/books/{book}', [BookController::class, 'show'])->name('books.show');
     Route::get('/genres', [GenreController::class, 'index'])->name('genres.index');
-    Route::get('/payments/quote', [PaymentQuoteController::class, 'show'])->name('payments.quote');
+    Route::get('/payments/quote', [PaymentQuoteController::class, 'show'])
+        ->middleware('throttle:promo-quote')->name('payments.quote');
     Route::get('/payments/vip-packages', [PaymentQuoteController::class, 'vipPackages'])
         ->name('payments.vip-packages');
     Route::get('/payments/orders', [PaymentOrderController::class, 'index'])->name('payments.orders.index');

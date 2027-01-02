@@ -40,6 +40,7 @@ final class PaymentQuoteResource extends JsonResource
             'list_price_vnd' => $quote['list_price_vnd'],
             'discount_vnd' => $quote['discount_vnd'],
             'discount_reason' => $quote['discount_reason'],
+            'discounts' => $quote['discounts'],
             'amount_vnd' => $quote['amount_vnd'],
             'vip_duration_days' => $quote['vip_duration_days'],
             'vip_starts_at' => $quote['vip_starts_at']?->utc()->format('Y-m-d\TH:i:s\Z'),

@@ -15,9 +15,11 @@ final class PaymentQuoteController extends Controller
 {
     public function show(QuotePaymentRequest $request, QuotePurchase $quotePurchase): PaymentQuoteResource
     {
+        $promoCode = $request->filled('promo_code') ? $request->string('promo_code')->upper()->value() : null;
+
         return new PaymentQuoteResource($request->input('product_type') === 'book'
-            ? $quotePurchase->forBook($request->user(), $request->integer('book_id'))
-            : $quotePurchase->forVipPackage($request->user(), $request->string('package_code')->value()));
+            ? $quotePurchase->forBook($request->user(), $request->integer('book_id'), $promoCode)
+            : $quotePurchase->forVipPackage($request->user(), $request->string('package_code')->value(), $promoCode));
     }
 
     public function vipPackages(Request $request, QuotePurchase $quotePurchase): JsonResponse

@@ -13,7 +13,7 @@ final class QuotePurchaseTest extends TestCase
     #[DataProvider('roundingExamples')]
     public function test_vip_discount_is_floored_to_whole_vnd(int $listPrice, int $expectedDiscount): void
     {
-        $this->assertSame($expectedDiscount, QuotePurchase::vipDiscount($listPrice, 10));
+        $this->assertSame($expectedDiscount, QuotePurchase::percentDiscount($listPrice, 10));
     }
 
     /**

@@ -42,7 +42,7 @@ class BookResource extends JsonResource
             'price_vnd' => $this->price_vnd,
             'vip_price_vnd' => $this->price_vnd === null
                 ? null
-                : $this->price_vnd - QuotePurchase::vipDiscount($this->price_vnd, (int) config('payments.vip_discount_percent')),
+                : $this->price_vnd - QuotePurchase::percentDiscount($this->price_vnd, (int) config('payments.vip_discount_percent')),
             // The database keeps free books unpriced, so a price means the book is for sale.
             'is_purchasable' => $this->price_vnd !== null && ! $isOwned,
             'is_owned' => $isOwned,

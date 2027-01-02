@@ -54,6 +54,36 @@ final class PurchaseRejected extends RuntimeException implements ShouldntReport
 
     public static function purchaseRequestReused(): self
     {
-        return new self('PURCHASE_REQUEST_REUSED', 409, 'This request_id was already used for a different product.');
+        return new self('PURCHASE_REQUEST_REUSED', 409, 'This request_id was already used for a different product or promo code.');
+    }
+
+    public static function promoCodeInvalid(): self
+    {
+        return new self('PROMO_CODE_INVALID', 422, 'This promo code is not valid.');
+    }
+
+    public static function promoCodeExpired(): self
+    {
+        return new self('PROMO_CODE_EXPIRED', 422, 'This promo code has expired.');
+    }
+
+    public static function promoCodeNotApplicable(): self
+    {
+        return new self('PROMO_CODE_NOT_APPLICABLE', 422, 'This promo code does not apply to this product.');
+    }
+
+    public static function promoCodeNotEligible(): self
+    {
+        return new self('PROMO_CODE_NOT_ELIGIBLE', 422, 'This promo code is only for readers who have never bought a book.');
+    }
+
+    public static function promoCodeAlreadyUsed(): self
+    {
+        return new self('PROMO_CODE_ALREADY_USED', 422, 'You have already used this promo code.');
+    }
+
+    public static function promoCodeUsedUp(): self
+    {
+        return new self('PROMO_CODE_USED_UP', 422, 'This promo code has no uses left.');
     }
 }
