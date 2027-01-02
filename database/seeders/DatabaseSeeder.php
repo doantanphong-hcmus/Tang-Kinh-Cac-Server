@@ -27,6 +27,7 @@ class DatabaseSeeder extends Seeder
             MediaSeeder::class,
             LocalMediaSeeder::class,
             WalletSeeder::class,
+            PromoCodeSeeder::class,
         ]);
     }
 }

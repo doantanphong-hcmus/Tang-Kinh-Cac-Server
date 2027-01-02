@@ -12,7 +12,7 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Gives vipmember one paid 500.000 ₫ top-up, so the app shows a balance on localhost, where SePay cannot reach.
+ * Gives vipmember and normalmember one paid 500.000 ₫ top-up each, so the app shows a balance on localhost, where SePay cannot reach.
  * The credit goes through FulfilPaymentOrder, the same path a real bank transfer takes; reseeding never adds a second one.
  */
 final class WalletSeeder extends Seeder
@@ -26,11 +26,16 @@ final class WalletSeeder extends Seeder
             return;
         }
 
-        $reader = User::query()->where('email', 'vip@example.test')->first();
-        if ($reader === null || WalletEntry::query()->whereBelongsTo($reader)->exists()) {
-            return;
-        }
+        $readers = User::query()->whereIn('username', ['vipmember', 'normalmember'])
+            ->whereNotIn('id', WalletEntry::query()->select('user_id'))->get();
 
+        foreach ($readers as $reader) {
+            $this->topUp($reader);
+        }
+    }
+
+    private function topUp(User $reader): void
+    {
         DB::transaction(function () use ($reader): void {
             $order = CreatePaymentOrder::insertWithFreshReference([
                 'user_id' => $reader->id,
