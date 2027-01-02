@@ -1783,15 +1783,20 @@ paths:
       tags: [Payments]
       summary: Get the exact price for a book or VIP package without creating an order
       operationId: getPaymentQuote
+      description: >-
+        Send promo_code to check a code; this does not use it. Requests with a
+        promo_code are limited to 10 per minute per reader, others are not
+        limited.
       security:
         - bearerAuth: []
       parameters:
         - { name: product_type, in: query, required: true, schema: { type: string, enum: [book, vip_package] } }
         - { name: book_id, in: query, required: false, description: Required when product_type is book., schema: { type: integer, format: int64, minimum: 1 } }
         - { name: package_code, in: query, required: false, description: Required when product_type is vip_package., schema: { type: string, maxLength: 32 } }
+        - { name: promo_code, in: query, required: false, description: 'Optional promo code, for books only. Case and surrounding spaces are ignored.', schema: { type: string, nullable: true } }
       responses:
         '200':
-          description: The quote. All amounts are whole VND computed by the server; an active VIP gets floor(10%) off a book.
+          description: The quote. All amounts are whole VND computed by the server; an active VIP gets floor(10%) off a book, then the promo code applies to what is left.
           headers:
             X-Request-ID: { $ref: '#/components/headers/RequestId' }
           content:
@@ -1804,9 +1809,12 @@ paths:
                     book: { id: 12, slug: tay-du-ky, title: Tây Du Ký, access_level: premium }
                     vip_package: null
                   list_price_vnd: 49000
-                  discount_vnd: 4900
+                  discount_vnd: 11515
                   discount_reason: vip_member
-                  amount_vnd: 44100
+                  discounts:
+                    - { type: vip_member, code: null, percent: 10, amount_vnd: 4900 }
+                    - { type: promo_code, code: DOCGIAMOI, percent: 15, amount_vnd: 6615 }
+                  amount_vnd: 37485
                   vip_duration_days: null
                   vip_starts_at: null
                   vip_expires_at: null
@@ -1836,7 +1844,7 @@ paths:
               example:
                 error: { code: BOOK_ALREADY_OWNED, message: You already own this book., request_id: 01JD0EXAMPLE00000000000000 }
         '422':
-          description: Invalid query, or BOOK_NOT_PURCHASABLE for a free book or a book with no price.
+          description: Invalid query, or BOOK_NOT_PURCHASABLE for a free book or a book with no price, or a PROMO_CODE_* error.
           headers:
             X-Request-ID: { $ref: '#/components/headers/RequestId' }
           content:
@@ -1849,6 +1857,27 @@ paths:
                 bookNotPurchasable:
                   value:
                     error: { code: BOOK_NOT_PURCHASABLE, message: This book is not for sale., request_id: 01JD0EXAMPLE00000000000000 }
+                promoCodeInvalid:
+                  value:
+                    error: { code: PROMO_CODE_INVALID, message: This promo code is not valid., request_id: 01JD0EXAMPLE00000000000000 }
+                promoCodeExpired:
+                  value:
+                    error: { code: PROMO_CODE_EXPIRED, message: This promo code has expired., request_id: 01JD0EXAMPLE00000000000000 }
+                promoCodeNotApplicable:
+                  value:
+                    error: { code: PROMO_CODE_NOT_APPLICABLE, message: This promo code does not apply to this product., request_id: 01JD0EXAMPLE00000000000000 }
+                promoCodeAlreadyUsed:
+                  value:
+                    error: { code: PROMO_CODE_ALREADY_USED, message: You have already used this promo code., request_id: 01JD0EXAMPLE00000000000000 }
+                promoCodeNotEligible:
+                  value:
+                    error: { code: PROMO_CODE_NOT_ELIGIBLE, message: This promo code is only for readers who have never bought a book., request_id: 01JD0EXAMPLE00000000000000 }
+                promoCodeUsedUp:
+                  value:
+                    error: { code: PROMO_CODE_USED_UP, message: This promo code has no uses left., request_id: 01JD0EXAMPLE00000000000000 }
+        '429':
+          <<: *communityLimited
+          description: More than 10 requests with a promo_code in a minute.
   /payments/top-ups:
     post:
       tags: [Payments]
@@ -1893,6 +1922,7 @@ paths:
                   product: { type: top_up, book: null, vip_package: null }
                   list_price_vnd: 100000
                   discount_vnd: 0
+                  discounts: []
                   amount_vnd: 100000
                   vip_duration_days: null
                   created_at: '2026-12-10T07:00:00Z'
@@ -1957,7 +1987,8 @@ paths:
         debit happen together or not at all, and the order comes back already
         paid. Generate request_id (a UUID) once per tap and resend the same one
         on a retry: a repeat returns the first purchase with 200 and charges
-        nothing. Books and VIP packages can no longer be paid by bank transfer
+        nothing. A promo_code is checked and priced again here; if it no longer
+        works the purchase fails and nothing is charged. Books and VIP packages can no longer be paid by bank transfer
         directly; top up first. Limited to 10 requests per minute, shared with
         top-ups and cancels.
       security:
@@ -1973,9 +2004,10 @@ paths:
                 product_type: { type: string, enum: [book, vip_package] }
                 book_id: { type: integer, format: int64, minimum: 1, description: Required when product_type is book. }
                 package_code: { type: string, maxLength: 32, description: Required when product_type is vip_package. }
+                promo_code: { type: string, nullable: true, description: 'Optional promo code, for books only. Case and surrounding spaces are ignored. Send the same code on a retry.' }
                 request_id: { type: string, format: uuid, description: Idempotency key. The same value on a retry never charges twice. }
             examples:
-              book: { value: { product_type: book, book_id: 12, request_id: 0b7f8f6e-3c3a-4f7e-9d1b-6f0c2c1e8a11 } }
+              book: { value: { product_type: book, book_id: 12, promo_code: DOCGIAMOI, request_id: 0b7f8f6e-3c3a-4f7e-9d1b-6f0c2c1e8a11 } }
               vip: { value: { product_type: vip_package, package_code: vip_3m, request_id: 5d2c7a40-1e9b-4c55-8f0e-2b6a9d3c7e10 } }
       responses:
         '201':
@@ -1996,8 +2028,11 @@ paths:
                     book: { id: 12, slug: dai-viet-su-ky-toan-thu, title: Đại Việt Sử Ký Toàn Thư, access_level: premium }
                     vip_package: null
                   list_price_vnd: 49000
-                  discount_vnd: 4900
-                  amount_vnd: 44100
+                  discount_vnd: 11515
+                  discounts:
+                    - { type: vip_member, code: null, percent: 10, amount_vnd: 4900 }
+                    - { type: promo_code, code: DOCGIAMOI, percent: 15, amount_vnd: 6615 }
+                  amount_vnd: 37485
                   vip_duration_days: null
                   created_at: '2026-12-10T07:00:00Z'
                   expires_at: '2026-12-10T07:00:00Z'
@@ -2006,7 +2041,7 @@ paths:
                   instructions: null
                   support: { contact: support@example.com, message: null }
         '200':
-          description: A retry with a request_id already used for this product; the first purchase, charged once.
+          description: A retry with a request_id already used for this product and promo code; the first purchase, charged once.
           headers:
             X-Request-ID: { $ref: '#/components/headers/RequestId' }
           content:
@@ -2032,7 +2067,7 @@ paths:
               example:
                 error: { code: VIP_PACKAGE_NOT_FOUND, message: The VIP package was not found., request_id: 01JD0EXAMPLE00000000000000 }
         '409':
-          description: BOOK_ALREADY_OWNED (open the book instead), or PURCHASE_REQUEST_REUSED (this request_id was used for a different product; generate a new one).
+          description: BOOK_ALREADY_OWNED (open the book instead), or PURCHASE_REQUEST_REUSED (this request_id was used for a different product or promo code; generate a new one).
           headers:
             X-Request-ID: { $ref: '#/components/headers/RequestId' }
           content:
@@ -2041,14 +2076,34 @@ paths:
               example:
                 error: { code: BOOK_ALREADY_OWNED, message: You already own this book., request_id: 01JD0EXAMPLE00000000000000 }
         '422':
-          description: Invalid body, or BOOK_NOT_PURCHASABLE for a free book or a book with no price.
+          description: Invalid body, or BOOK_NOT_PURCHASABLE for a free book or a book with no price, or a PROMO_CODE_* error. Nothing was charged.
           headers:
             X-Request-ID: { $ref: '#/components/headers/RequestId' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
-              example:
-                error: { code: BOOK_NOT_PURCHASABLE, message: This book is not for sale., request_id: 01JD0EXAMPLE00000000000000 }
+              examples:
+                bookNotPurchasable:
+                  value:
+                    error: { code: BOOK_NOT_PURCHASABLE, message: This book is not for sale., request_id: 01JD0EXAMPLE00000000000000 }
+                promoCodeInvalid:
+                  value:
+                    error: { code: PROMO_CODE_INVALID, message: This promo code is not valid., request_id: 01JD0EXAMPLE00000000000000 }
+                promoCodeExpired:
+                  value:
+                    error: { code: PROMO_CODE_EXPIRED, message: This promo code has expired., request_id: 01JD0EXAMPLE00000000000000 }
+                promoCodeNotApplicable:
+                  value:
+                    error: { code: PROMO_CODE_NOT_APPLICABLE, message: This promo code does not apply to this product., request_id: 01JD0EXAMPLE00000000000000 }
+                promoCodeAlreadyUsed:
+                  value:
+                    error: { code: PROMO_CODE_ALREADY_USED, message: You have already used this promo code., request_id: 01JD0EXAMPLE00000000000000 }
+                promoCodeNotEligible:
+                  value:
+                    error: { code: PROMO_CODE_NOT_ELIGIBLE, message: This promo code is only for readers who have never bought a book., request_id: 01JD0EXAMPLE00000000000000 }
+                promoCodeUsedUp:
+                  value:
+                    error: { code: PROMO_CODE_USED_UP, message: This promo code has no uses left., request_id: 01JD0EXAMPLE00000000000000 }
         '429': *communityLimited
   /payments/orders:
     get:
@@ -4321,17 +4376,29 @@ components:
       properties:
         data:
           type: object
-          required: [product, list_price_vnd, discount_vnd, discount_reason, amount_vnd, vip_duration_days, vip_starts_at, vip_expires_at, benefits]
+          required: [product, list_price_vnd, discount_vnd, discount_reason, discounts, amount_vnd, vip_duration_days, vip_starts_at, vip_expires_at, benefits]
           properties:
             product: { $ref: '#/components/schemas/PaymentProduct' }
             list_price_vnd: { type: integer, minimum: 1 }
-            discount_vnd: { type: integer, minimum: 0, description: 'floor(list_price_vnd x 10 / 100) for an active VIP buying a book; otherwise 0.' }
-            discount_reason: { type: string, nullable: true, enum: [vip_member] }
+            discount_vnd: { type: integer, minimum: 0, description: The sum of discounts. }
+            discount_reason: { type: string, nullable: true, enum: [vip_member], description: Covers only the VIP discount; use discounts for display. }
+            discounts: { $ref: '#/components/schemas/PaymentDiscounts' }
             amount_vnd: { type: integer, minimum: 1, description: The exact amount to transfer. }
             vip_duration_days: { type: integer, nullable: true }
             vip_starts_at: { type: string, format: date-time, nullable: true, description: Projected; the real start is set when payment is confirmed. }
             vip_expires_at: { type: string, format: date-time, nullable: true }
             benefits: { type: string }
+    PaymentDiscounts:
+      type: array
+      description: Every discount in the order applied; empty when there is none. Each one is a percentage of what the earlier ones left, rounded down.
+      items:
+        type: object
+        required: [type, code, percent, amount_vnd]
+        properties:
+          type: { type: string, enum: [vip_member, promo_code] }
+          code: { type: string, nullable: true, description: The promo code; null for the VIP discount. }
+          percent: { type: integer, minimum: 1, maximum: 100 }
+          amount_vnd: { type: integer, minimum: 0 }
     PaymentProduct:
       type: object
       required: [type, book, vip_package]
@@ -4360,7 +4427,7 @@ components:
         data: { $ref: '#/components/schemas/PaymentOrder' }
     PaymentOrder:
       type: object
-      required: [reference, status, review_reason, refund_status, product, list_price_vnd, discount_vnd, amount_vnd, vip_duration_days, created_at, expires_at, paid_at, fulfilment, instructions, support]
+      required: [reference, status, review_reason, refund_status, product, list_price_vnd, discount_vnd, discounts, amount_vnd, vip_duration_days, created_at, expires_at, paid_at, fulfilment, instructions, support]
       properties:
         reference: { type: string, pattern: '^TKC[0-9A-HJKMNP-TV-Z]{8}$', description: Transfer reference and order identifier. }
         status:
@@ -4374,7 +4441,8 @@ components:
         refund_status: { type: string, enum: [none, pending, completed] }
         product: { $ref: '#/components/schemas/PaymentProduct' }
         list_price_vnd: { type: integer, minimum: 1 }
-        discount_vnd: { type: integer, minimum: 0 }
+        discount_vnd: { type: integer, minimum: 0, description: The sum of discounts. }
+        discounts: { $ref: '#/components/schemas/PaymentDiscounts' }
         amount_vnd: { type: integer, minimum: 1, description: Frozen at creation; later price changes never alter it. }
         vip_duration_days: { type: integer, nullable: true }
         created_at: { type: string, format: date-time }
