@@ -12,7 +12,7 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
- * Writers are users with at least one article; following one is the Community follow.
+ * Writers are users with at least one article the viewer may see; following one is the Community follow.
  */
 final class ArticleWriterController extends Controller
 {
@@ -44,7 +44,7 @@ final class ArticleWriterController extends Controller
     private function writersFor(User $viewer): Builder
     {
         return User::query()
-            ->whereHas('articles')
+            ->whereHas('articles', fn (Builder $articles): Builder => $articles->visibleTo($viewer))
             ->withWriterFields($viewer)
             ->orderByDesc('article_count')
             ->orderBy('id');

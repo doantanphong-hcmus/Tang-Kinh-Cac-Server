@@ -166,6 +166,8 @@ Route::middleware('auth:sanctum')->group(function (): void {
         ->middleware('throttle:10,60,article-publish')->name('articles.store');
     Route::patch('/articles/{article}', [ArticleController::class, 'update'])
         ->whereNumber('article')->middleware('throttle:30,1,article-interactions')->name('articles.update');
+    Route::put('/articles/{article}/visibility', [ArticleController::class, 'setVisibility'])
+        ->whereNumber('article')->middleware('throttle:30,1,article-interactions')->name('articles.visibility');
     Route::delete('/articles/{article}', [ArticleController::class, 'destroy'])
         ->whereNumber('article')->middleware('throttle:30,1,article-interactions')->name('articles.destroy');
     Route::post('/article-images', [ArticleImageController::class, 'store'])

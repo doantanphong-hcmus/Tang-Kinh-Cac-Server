@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
 
 /**
  * @property Carbon $published_at
@@ -30,11 +31,20 @@ use Illuminate\Support\Carbon;
     'is_featured',
     'idempotency_key',
     'published_at',
+    'visibility',
 ])]
 class Article extends Model
 {
     /** @use HasFactory<ArticleFactory> */
     use HasFactory;
+
+    /**
+     * Another user's private article is a 404 on every route, before any author check or validation can reveal it.
+     */
+    public function resolveRouteBinding($value, $field = null): ?self
+    {
+        return self::query()->visibleTo(Auth::user())->where($field ?? $this->getRouteKeyName(), $value)->first();
+    }
 
     /** @return BelongsTo<User, $this> */
     public function author(): BelongsTo
@@ -68,6 +78,20 @@ class Article extends Model
             'is_featured' => 'boolean',
             'reading_minutes' => 'integer',
         ];
+    }
+
+    /**
+     * Public articles and the viewer's own.
+     *
+     * @param  Builder<Article>  $query
+     * @return Builder<Article>
+     */
+    #[Scope]
+    protected function visibleTo(Builder $query, ?User $viewer): Builder
+    {
+        return $query->where(fn (Builder $query): Builder => $query
+            ->where('articles.visibility', 'public')
+            ->orWhere('articles.author_id', $viewer?->getKey()));
     }
 
     /**

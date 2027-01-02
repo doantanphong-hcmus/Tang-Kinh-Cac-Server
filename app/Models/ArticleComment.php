@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
 
 /**
  * @property int $like_count
@@ -45,6 +46,17 @@ class ArticleComment extends Model
 
         return ($positive + $z * $z / (2 * $votes) - $z * sqrt(($positive * (1 - $positive) + $z * $z / (4 * $votes)) / $votes))
             / (1 + $z * $z / $votes);
+    }
+
+    /**
+     * Comments on another user's private article are a 404 on every route.
+     */
+    public function resolveRouteBinding($value, $field = null): ?self
+    {
+        return self::query()
+            ->whereHas('article', fn (Builder $articles): Builder => $articles->visibleTo(Auth::user()))
+            ->where($field ?? $this->getRouteKeyName(), $value)
+            ->first();
     }
 
     /** @return BelongsTo<Article, $this> */

@@ -103,7 +103,7 @@ class User extends Authenticatable
     }
 
     /**
-     * Adds article_count (published articles) and is_following (the viewer follows this user).
+     * Adds article_count (articles the viewer may see) and is_following (the viewer follows this user).
      *
      * @param  Builder<User>  $query
      * @return Builder<User>
@@ -111,7 +111,11 @@ class User extends Authenticatable
     #[Scope]
     protected function withWriterFields(Builder $query, User $viewer): Builder
     {
-        return $query->withCount('articles as article_count')
+        return $query
+            ->addSelect(['article_count' => Article::query()
+                ->visibleTo($viewer)
+                ->selectRaw('count(*)')
+                ->whereColumn('articles.author_id', 'users.id')])
             // Pivot column, not users.id: the self-join aliases the related users table.
             ->withExists(['followers as is_following' => fn (Builder $followers): Builder => $followers
                 ->where('community_follows.follower_id', $viewer->getKey())]);

@@ -10,6 +10,7 @@ use App\Http\Requests\Api\V1\ListCommunityPostsRequest;
 use App\Http\Requests\Api\V1\PublishArticleRequest;
 use App\Http\Requests\Api\V1\SaveArticleProgressRequest;
 use App\Http\Requests\Api\V1\SearchCommunityPostsRequest;
+use App\Http\Requests\Api\V1\SetArticleVisibilityRequest;
 use App\Http\Resources\Api\V1\ArticleCollection;
 use App\Http\Resources\Api\V1\ArticleResource;
 use App\Models\Article;
@@ -83,6 +84,13 @@ final class ArticleController extends Controller
         return $this->detailFor($article, $request->user());
     }
 
+    public function setVisibility(SetArticleVisibilityRequest $request, Article $article): ArticleResource
+    {
+        $article->update(['visibility' => $request->validated('visibility')]);
+
+        return $this->detailFor($article, $request->user());
+    }
+
     /**
      * The database cascades to images, comments, votes, reports and progress; only the files are left to remove.
      */
@@ -122,6 +130,7 @@ final class ArticleController extends Controller
     private function articlesFor(User $viewer): Builder
     {
         return Article::query()
+            ->visibleTo($viewer)
             ->with([
                 'coverImage',
                 'author' => fn (BelongsTo $authors): BelongsTo => $authors->withWriterFields($viewer),

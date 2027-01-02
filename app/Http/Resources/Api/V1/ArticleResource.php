@@ -34,6 +34,7 @@ final class ArticleResource extends JsonResource
                 ->map(fn (ArticleImage $image): array => $image->toPublicArray())
                 ->values()->all()),
             'author' => new ArticleWriterResource($this->author),
+            'visibility' => $this->visibility,
             'is_featured' => $this->is_featured,
             'is_mine' => $this->author_id === $request->user()?->getKey(),
             'comment_count' => (int) ($this->comment_count ?? 0),
